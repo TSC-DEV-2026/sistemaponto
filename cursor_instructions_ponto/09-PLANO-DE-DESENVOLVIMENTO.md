@@ -375,3 +375,53 @@ Nesta etapa, depois dos Pontos 16 a 22:
 - Abrir Totais da folha não dispara apuração de empresa sem o usuário pedir gerar. Snapshot por competência fica de fora até haver medição no cliente real; o alvo desta etapa é não bloquear o worker da API no generate/import.
 
 Com 16 a 23 feitos e medidos no ambiente de desenvolvimento com volume próximo ao do primeiro cliente, a fase de hospedagem (Docker, servidor, TLS, `.env` de produção) pode seguir sem carregar esses gargalos conhecidos para produção.
+
+## Ponto 24 — Endurecimento da autenticação
+
+A autenticação já usa JWT (access curto, refresh longo), cookies opacos no site (`n7k`, `p3m`, `q9c`, com `__Host-` / `__Secure-` em HTTPS), Bearer no app, rotação de refresh com folga de reuso, `auth_version` como kill-switch, CSRF no site, `slowapi` por instância e CSP básica no HTML. Este ponto não redesenha esse modelo. Ele fecha lacunas de segurança que ainda restam. Auther e Sistemaponto entram juntos quando a mudança for de sessão ou de algoritmo. O `promptmds` acompanha na mesma entrega. Redis fica de fora: o que precisar de cache continua em memória do processo ou consulta direta.
+
+A ordem abaixo é a de valor em segurança. Não é a de menor esforço.
+
+Sessão que se renova enquanto a pessoa usa o sistema permanece de propósito. Não há teto absoluto que obrigue a entrar de novo só pelo passar do tempo. Quem para de usar perde o refresh no prazo deslizante (cerca de 30 dias). Logout, troca de senha, `auth_version`, reuso detectado e, quando existir, `sid` ou DPoP são o que encerram a sessão.
+
+### Assinatura EdDSA (Ed25519)
+
+O JWT deixa HS256 e passa a Ed25519. A chave privada fica só no serviço que emite. Vazou só material público, não dá para forjar access nem refresh. O header do JWT leva `kid` para rotação futura de chave.
+
+A troca é coordenada: primeiro o validador aceita HS256 e EdDSA; depois o emissor passa a emitir só EdDSA; depois que o último refresh HS256 puder ter expirado, o validador aceita só EdDSA. Auther e Sistemaponto, cada um com o próprio par de chaves. O contrato JSON do app (`access_token`, `refresh_token`) e os nomes dos cookies do site não mudam por causa do algoritmo.
+
+### DPoP no aplicativo do funcionário
+
+No `mobile`, access e refresh deixam de ser Bearer puro. Cada aparelho gera um par de chaves. A chave privada fica no Keychain / Keystore do aparelho, nunca em preferências abertas. Cada uso sensível (no mínimo o refresh) leva a prova DPoP. Refresh copiado para outro aparelho sem a chave privada é recusado.
+
+O `mobile2` (aparelho compartilhado) fica de fora deste item enquanto a autenticação dele continuar sendo a chave de dispositivo, não a sessão de pessoa. Se no futuro o `mobile2` passar a carregar JWT de pessoa, a mesma amarração entra nele.
+
+### Sessão por aparelho (`sid`)
+
+O access (e o refresh, se couber) passam a trazer um `sid`. Existe registro de sessão com criação e revogação. Logout comum revoga só aquela sessão. “Sair de todos os dispositivos” e troca de senha continuam subindo `auth_version` e derrubam o restante. Em cada request autenticada, além do `auth_version`, a API confere se aquele `sid` ainda está ativo.
+
+Sem a tela ou o fluxo de “sair deste aparelho” / “sair de todos”, o `sid` quase não entrega valor. A UI do site e do `mobile` entra na mesma entrega.
+
+### Detecção de abuso visível
+
+A folga de reuso do refresh permanece (hoje cerca de 15 segundos; o valor fica nomeado na config). Dentro da folga, a resposta é 401 e a sessão nova da rotação legítima permanece. Fora da folga, a família de refresh da pessoa é revogada.
+
+Isso já existe no código. Falta ficar observável: log estruturado em bump de `auth_version`, reuso de refresh fora da folga, CSRF inválido e `sid` revogado. Pico de reuso ou de CSRF em poucos minutos gera alerta no canal que a operação já usar. Sem destino de alerta, o log sozinho não conta como fechado.
+
+### CSRF com janela curta
+
+No site, o token CSRF deixa de valer a sessão inteira. Depois de cada mutation bem-sucedida (ou com validade curta assinada no servidor), o cliente usa o valor novo. Dois POST seguidos com o mesmo token antigo falham. O app não usa CSRF e não muda por isso. Duas abas no mesmo site precisam do mesmo cuidado já usado no refresh único, para não se invalidarem à toa.
+
+### Rate limit mais apertado
+
+O `slowapi` por instância permanece. Login e afins passam a limitar também por CPF ou e-mail, além do IP. Continua documentado que o teto efetivo cresce com o número de réplicas até existir limite distribuído.
+
+### Cabeçalhos que fecham vazamento sem quebrar o site
+
+Respostas de login, refresh e logout saem com `Cache-Control: no-store`. O HTML do site ganha `Cross-Origin-Opener-Policy: same-origin`.
+
+Ficam de fora deste ponto, a menos que haja plano próprio e teste no Sistemaponto: `Cross-Origin-Embedder-Policy: require-corp` (quebra foto e atestado no R2 sem CORP no bucket), CSP com nonce/`strict-dynamic` e sem `'unsafe-inline'` de estilo (o Vite + Tailwind/Radix atuais dependem disso), e HSTS preload sem inventário de todos os hosts do domínio. O path do cookie de refresh permanece `/api/v1/auth` com `__Secure-`; não “corrigir” para `/auth`.
+
+### Entrega
+
+Quem já estiver logado pode precisar entrar de novo em cada fase que trocar cookie, algoritmo ou formato de sessão. O APK do `mobile` só leva DPoP (e `sid`, se couber) depois de build novo. Nada deste ponto exige Redis.
