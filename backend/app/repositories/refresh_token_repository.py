@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -33,10 +33,13 @@ class RefreshTokenRepository:
 
     def revoke(self, row: RefreshToken) -> None:
         row.revoked = True
+        if row.revoked_at is None:
+            row.revoked_at = datetime.now(timezone.utc)
         self.db.add(row)
         self.db.flush()
 
     def revoke_all(self, person_id: int) -> None:
+        now = datetime.now(timezone.utc)
         rows = (
             self.db.query(RefreshToken)
             .filter(RefreshToken.person_id == person_id, RefreshToken.revoked.is_(False))
@@ -44,5 +47,23 @@ class RefreshTokenRepository:
         )
         for row in rows:
             row.revoked = True
+            row.revoked_at = now
             self.db.add(row)
         self.db.flush()
+
+    def has_live(self, person_id: int, auth_version: int) -> bool:
+        now = datetime.now(timezone.utc)
+        row = (
+            self.db.query(RefreshToken.id)
+            .filter(
+                RefreshToken.person_id == person_id,
+                RefreshToken.auth_version == auth_version,
+                RefreshToken.revoked.is_(False),
+                RefreshToken.expires_at > now,
+            )
+            .first()
+        )
+        return row is not None
+
+    def commit(self) -> None:
+        self.db.commit()

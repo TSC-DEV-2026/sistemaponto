@@ -7,9 +7,28 @@ from jose import JWTError, jwt
 from app.core.config import settings
 from app.core.exceptions import AppError
 
-ACCESS_COOKIE = "access_token"
-REFRESH_COOKIE = "refresh_token"
-CSRF_COOKIE = "csrf_token"
+ACCESS_ID = "n7k"
+REFRESH_ID = "p3m"
+CSRF_ID = "q9c"
+REUSE_GRACE_SECONDS = 15
+
+
+def access_cookie() -> str:
+    if settings.COOKIE_SECURE:
+        return f"__Host-{ACCESS_ID}"
+    return ACCESS_ID
+
+
+def refresh_cookie() -> str:
+    if settings.COOKIE_SECURE:
+        return f"__Secure-{REFRESH_ID}"
+    return REFRESH_ID
+
+
+def csrf_cookie() -> str:
+    if settings.COOKIE_SECURE:
+        return f"__Host-{CSRF_ID}"
+    return CSRF_ID
 PASSWORD_MIN = 8
 PASSWORD_MAX = 72
 

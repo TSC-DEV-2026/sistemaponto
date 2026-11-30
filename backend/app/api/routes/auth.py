@@ -76,7 +76,7 @@ def refresh_session(
     "/logout",
     response_model=Envelope[None],
     summary="Encerrar sessão",
-    description="Revoga os refresh desta API e, no site, apaga os cookies. O access já emitido vale até o exp.",
+    description="Revoga os refresh desta API e, no site, apaga os cookies. Sem refresh vivo, o access deixa de valer.",
 )
 def logout(request: Request, service: AuthService = Depends(get_auth_service)):
     actor = optional_actor(request)

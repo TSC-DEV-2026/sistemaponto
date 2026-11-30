@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from app.core.exceptions import AppError
+from app.core.security import utcnow
 from app.core.trial import TRIAL_EMPLOYEE_CAPACITY, trial_window
 from app.services.authenticator_client import PersonName, RemotePerson
 
@@ -98,6 +99,7 @@ class FakeRefreshRepo:
             token_hash=token_hash,
             expires_at=expires_at,
             revoked=False,
+            revoked_at=None,
             auth_version=auth_version,
         )
         self.rows.append(row)
@@ -108,11 +110,15 @@ class FakeRefreshRepo:
 
     def revoke(self, row) -> None:
         row.revoked = True
+        if row.revoked_at is None:
+            row.revoked_at = utcnow()
 
     def revoke_all(self, person_id: int) -> None:
+        now = utcnow()
         for row in self.rows:
-            if row.person_id == person_id:
+            if row.person_id == person_id and not row.revoked:
                 row.revoked = True
+                row.revoked_at = now
 
 
 class FakeAuthenticator:

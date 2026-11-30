@@ -35,33 +35,17 @@ class ApiClient {
             handler.next(error);
             return;
           }
-          final refresh = store.refresh;
-          if (refresh == null || refresh.isEmpty) {
+          if (store.refresh == null || store.refresh!.isEmpty) {
             onSessionLost?.call();
             handler.next(error);
             return;
           }
           try {
-            final fresh = Dio(
-              BaseOptions(
-                baseUrl: dio.options.baseUrl,
-                connectTimeout: dio.options.connectTimeout,
-                sendTimeout: dio.options.sendTimeout,
-                receiveTimeout: dio.options.receiveTimeout,
-              ),
-            );
-            final response = await fresh.post<Map<String, dynamic>>(
-              '/api/v1/auth/refresh',
-              data: {'refresh_token': refresh},
-              options: Options(headers: {'X-Client': 'mobile'}),
-            );
-            final payload = response.data?['data'];
-            if (payload is! Map) {
-              throw const ApiException('Resposta inválida');
+            await _refreshOnce();
+            final access = store.access;
+            if (access == null || access.isEmpty) {
+              throw const ApiException('Sessão encerrada');
             }
-            final access = payload['access_token'] as String;
-            final nextRefresh = payload['refresh_token'] as String;
-            await store.save(access, nextRefresh);
             final request = error.requestOptions;
             request.extra['retried'] = true;
             request.headers['Authorization'] = 'Bearer $access';
@@ -80,6 +64,51 @@ class ApiClient {
   final TokenStore store;
   late final Dio dio;
   void Function()? onSessionLost;
+  Future<void>? _refreshing;
+
+  Future<void> _refreshOnce() {
+    final current = _refreshing;
+    if (current != null) {
+      return current;
+    }
+    final run = _postRefresh();
+    _refreshing = run;
+    return run.whenComplete(() {
+      if (identical(_refreshing, run)) {
+        _refreshing = null;
+      }
+    });
+  }
+
+  Future<void> _postRefresh() async {
+    final refresh = store.refresh;
+    if (refresh == null || refresh.isEmpty) {
+      throw const ApiException('Sessão encerrada');
+    }
+    final fresh = Dio(
+      BaseOptions(
+        baseUrl: dio.options.baseUrl,
+        connectTimeout: dio.options.connectTimeout,
+        sendTimeout: dio.options.sendTimeout,
+        receiveTimeout: dio.options.receiveTimeout,
+      ),
+    );
+    final response = await fresh.post<Map<String, dynamic>>(
+      '/api/v1/auth/refresh',
+      data: {'refresh_token': refresh},
+      options: Options(headers: {'X-Client': 'mobile'}),
+    );
+    final payload = response.data?['data'];
+    if (payload is! Map) {
+      throw const ApiException('Resposta inválida');
+    }
+    final access = payload['access_token'];
+    final nextRefresh = payload['refresh_token'];
+    if (access is! String || access.isEmpty || nextRefresh is! String || nextRefresh.isEmpty) {
+      throw const ApiException('Resposta inválida');
+    }
+    await store.save(access, nextRefresh);
+  }
 
   Future<Map<String, dynamic>> get(String path, {Map<String, dynamic>? query}) {
     return _send(() => dio.get<dynamic>(path, queryParameters: query));
