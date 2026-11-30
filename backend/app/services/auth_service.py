@@ -1,5 +1,6 @@
 import logging
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 
 from jose import JWTError
 
@@ -9,6 +10,7 @@ from app.core.exceptions import AppError
 from app.core.security import (
     create_access_token,
     create_refresh_token,
+    REUSE_GRACE_SECONDS,
     decode_refresh_token,
     hash_secret,
     new_secret,
@@ -21,11 +23,18 @@ from app.repositories.refresh_token_repository import RefreshTokenRepository
 from app.repositories.tenant_repository import TenantRepository
 from app.schemas.auth import AccountUpdate, RegisterCreate, SessionOut
 from app.schemas.tenant import TenantOut
+from app.core.session_guard import forget_auth_version
 from app.services.authenticator_client import AuthenticatorClient, RemotePerson
 from app.services.company_defaults import ensure_company_defaults
 from app.services.tenant_service import TenantService
 
 logger = logging.getLogger("base.auth")
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
 
 
 @dataclass
@@ -103,9 +112,10 @@ class AuthService:
         except (JWTError, KeyError, TypeError, ValueError):
             raise AppError(401, "Não autenticado") from None
         row = self.refreshes.get_by_hash(hash_secret(raw_refresh))
+        if row is not None and row.revoked:
+            self._reject_reused(row)
         if (
             row is None
-            or row.revoked
             or row.expires_at <= utcnow()
             or row.person_id != person_id
             or row.auth_version != token_version
@@ -136,6 +146,16 @@ class AuthService:
             raise AppError(403, "Pessoa inativa")
         self.refreshes.revoke_all(person_id)
         return self._issue(person, tenant_id)
+
+    def _reject_reused(self, row) -> None:
+        revoked_at = getattr(row, "revoked_at", None)
+        if revoked_at is not None and utcnow() - _as_utc(revoked_at) < timedelta(seconds=REUSE_GRACE_SECONDS):
+            raise AppError(401, "Não autenticado")
+        self.refreshes.revoke_all(row.person_id)
+        commit = getattr(self.refreshes, "commit", None)
+        if callable(commit):
+            commit()
+        raise AppError(401, "Não autenticado")
 
     def logout(self, person_id: int) -> None:
         self.refreshes.revoke_all(person_id)
@@ -186,6 +206,7 @@ class AuthService:
     def change_password(self, person_id: int, current_password: str, new_password: str) -> None:
         validate_password(new_password)
         self.authenticator.change_password(person_id, current_password, new_password)
+        forget_auth_version(person_id)
         self.refreshes.revoke_all(person_id)
 
     def verify_email(self, token: str) -> None:

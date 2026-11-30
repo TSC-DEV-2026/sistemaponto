@@ -1,7 +1,9 @@
+from datetime import timedelta
+
 import pytest
 
 from app.core.exceptions import AppError
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token, hash_secret, utcnow
 from app.schemas.auth import AccountUpdate, RegisterCreate
 from app.services.auth_service import AuthService
 from app.services.tenant_service import TenantService
@@ -144,6 +146,37 @@ def test_unica_administradora_nao_sai_da_organizacao():
     assert memberships.get_by_person_and_tenant(person.person_id, tenant.id) is not None
     service.leave_tenant(other.person_id, tenant.id)
     assert memberships.get_by_person_and_tenant(other.person_id, tenant.id) is None
+
+
+def test_refresh_reusado_na_folga_nao_derruba_a_sessao_nova():
+    service, tenants, memberships, refreshes, authenticator = build()
+    person = authenticator.add(cpf="12345678900", email="ana@x.com", full_name="Ana", password="senha1234")
+    tenant = tenants.create(name="Oficina", slug="oficina", document=None)
+    memberships.create(person_id=person.person_id, tenant_id=tenant.id, role="admin")
+    first = service.login("12345678900", "senha1234")
+    service.login("12345678900", "senha1234")
+    service.refresh(first.refresh_token)
+    vivos = [row for row in refreshes.rows if not row.revoked]
+    with pytest.raises(AppError) as caught:
+        service.refresh(first.refresh_token)
+    assert caught.value.status_code == 401
+    assert [row for row in refreshes.rows if not row.revoked] == vivos
+
+
+def test_refresh_reusado_fora_da_folga_revoga_a_familia():
+    service, tenants, memberships, refreshes, authenticator = build()
+    person = authenticator.add(cpf="12345678900", email="ana@x.com", full_name="Ana", password="senha1234")
+    tenant = tenants.create(name="Oficina", slug="oficina", document=None)
+    memberships.create(person_id=person.person_id, tenant_id=tenant.id, role="admin")
+    first = service.login("12345678900", "senha1234")
+    service.login("12345678900", "senha1234")
+    service.refresh(first.refresh_token)
+    stolen = next(row for row in refreshes.rows if row.token_hash == hash_secret(first.refresh_token))
+    stolen.revoked_at = utcnow() - timedelta(seconds=60)
+    with pytest.raises(AppError) as caught:
+        service.refresh(first.refresh_token)
+    assert caught.value.status_code == 401
+    assert all(row.revoked for row in refreshes.rows)
 
 
 def test_refresh_com_auth_version_diferente_revoga():

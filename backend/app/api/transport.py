@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from app.api.cookies import set_auth_cookies
 from app.api.responses import json_data
 from app.core.config import settings
-from app.core.security import REFRESH_COOKIE
+from app.core.security import refresh_cookie
 from app.services.auth_service import IssuedSession
 
 
@@ -18,7 +18,7 @@ def use_cookie_transport(request: Request) -> bool:
 
 def read_refresh(request: Request, body_token: str | None) -> str | None:
     if use_cookie_transport(request):
-        return request.cookies.get(REFRESH_COOKIE)
+        return request.cookies.get(refresh_cookie())
     return body_token
 
 

@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies.database import get_db
 from app.core.exceptions import AppError
-from app.core.security import ACCESS_COOKIE, decode_access_token, read_tenant_id
+from app.core.security import access_cookie, decode_access_token, read_tenant_id
+from app.core.session_guard import assert_access_current
 from app.repositories.membership_repository import MembershipRepository
 
 
@@ -23,7 +24,7 @@ def read_access_token(request: Request) -> str | None:
     if header.lower().startswith("bearer "):
         token = header[7:].strip()
         return token or None
-    return request.cookies.get(ACCESS_COOKIE)
+    return request.cookies.get(access_cookie())
 
 
 def get_actor(request: Request) -> Actor:
@@ -32,13 +33,13 @@ def get_actor(request: Request) -> Actor:
         raise AppError(401, "Não autenticado")
     try:
         payload = decode_access_token(token)
-        return Actor(
-            person_id=int(payload["sub"]),
-            auth_version=int(payload["auth_version"]),
-            tenant_id=read_tenant_id(payload),
-        )
+        person_id = int(payload["sub"])
+        token_version = int(payload["auth_version"])
+        tenant_id = read_tenant_id(payload)
     except (JWTError, KeyError, TypeError, ValueError):
         raise AppError(401, "Não autenticado") from None
+    assert_access_current(person_id, token_version)
+    return Actor(person_id=person_id, auth_version=token_version, tenant_id=tenant_id)
 
 
 def optional_actor(request: Request) -> Actor | None:
