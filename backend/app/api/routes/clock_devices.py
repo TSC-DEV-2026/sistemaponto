@@ -52,7 +52,7 @@ def list_devices(
     return json_data(dump_page(items, total, page, limit, ClockDeviceOut, fields))
 
 
-@devices.get("/methods", summary="Métodos liberados no aparelho", description="O aparelho envia X-Device-Id e X-Device-Keys. X-Client é mobile.")
+@devices.get("/methods", summary="Métodos liberados no aparelho", description="O aparelho envia X-Device-Id e X-Device-Keys. X-Client é device (não usa sessão de pessoa nem DPoP).")
 def device_methods(
     request: Request,
     fields: str | None = Query(default=None, max_length=500),

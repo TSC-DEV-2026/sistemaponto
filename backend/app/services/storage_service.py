@@ -5,6 +5,7 @@ from uuid import uuid4
 from app.core.config import settings
 from app.core.exceptions import AppError
 from app.core.images import image_content_type
+from app.core.object_keys import key_belongs_to_tenant
 
 logger = logging.getLogger("base.storage")
 
@@ -21,6 +22,12 @@ ALLOWED_CONTENT_TYPES = {
 def object_key(tenant_id: int, folder: str, extension: str) -> str:
     ext = extension.lower().lstrip(".")
     return f"{tenant_id}/{folder}/{uuid4().hex}.{ext}"
+
+
+def _disposition(content_type: str) -> str:
+    if content_type.startswith("image/"):
+        return "inline"
+    return "attachment"
 
 
 class StorageService:
@@ -73,13 +80,34 @@ class StorageService:
         return self._put(key, body, content_type)
 
     def _put(self, key: str, body: bytes, content_type: str, tenant_id: int | None = None) -> str:
-        self._client().put_object(Bucket=settings.R2_BUCKET, Key=key, Body=body, ContentType=content_type)
+        self._client().put_object(
+            Bucket=settings.R2_BUCKET,
+            Key=key,
+            Body=body,
+            ContentType=content_type,
+            ContentDisposition=_disposition(content_type),
+        )
         logger.info("objeto gravado tenant_id=%s", tenant_id)
         return key
 
-    def presign_get(self, key: str, expires_in: int = 60) -> str:
+    def presign_get(self, key: str, expires_in: int = 60, *, tenant_id: int | None = None) -> str:
+        if tenant_id is not None and not key_belongs_to_tenant(key, tenant_id):
+            raise AppError(404, "Arquivo não encontrado")
+        content_type = "application/octet-stream"
+        lower = key.lower()
+        if lower.endswith(".png"):
+            content_type = "image/png"
+        elif lower.endswith(".jpg") or lower.endswith(".jpeg"):
+            content_type = "image/jpeg"
+        elif lower.endswith(".pdf"):
+            content_type = "application/pdf"
         return self._client().generate_presigned_url(
             "get_object",
-            Params={"Bucket": settings.R2_BUCKET, "Key": key},
+            Params={
+                "Bucket": settings.R2_BUCKET,
+                "Key": key,
+                "ResponseContentType": content_type,
+                "ResponseContentDisposition": _disposition(content_type),
+            },
             ExpiresIn=expires_in,
         )

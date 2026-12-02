@@ -938,7 +938,11 @@ class KeptFiles:
         self._n += 1
         return self._keep(f"referencias/{self._n}.jpg", body)
 
-    def presign_get(self, key: str, expires_in: int = 60) -> str:
+    def presign_get(self, key: str, expires_in: int = 60, *, tenant_id: int | None = None) -> str:
+        from app.core.object_keys import key_belongs_to_tenant
+
+        if tenant_id is not None and not key_belongs_to_tenant(key, tenant_id):
+            raise AppError(404, "Arquivo não encontrado")
         return f"https://files.example/{key}"
 
 
@@ -4807,3 +4811,54 @@ def test_funcionario_pode_ter_varios_gestores():
     with pytest.raises(AppError) as closed:
         workforce.update_vigency(admin(), eva["vigency_id"], {"end": True})
     assert closed.value.message == "Período fechado"
+
+
+def test_funcionario_de_outro_tenant_nao_aparece():
+    workforce, repo = service()
+    other = repo.add(
+        Employee(
+            tenant_id=2,
+            full_name="Outro",
+            cpf="99999999999",
+            email=None,
+            person_id=None,
+            admission_date=date(2026, 1, 1),
+            note=None,
+            hour_bank=False,
+            registration_number=None,
+            clock_method="simple",
+            face_key=None,
+        )
+    )
+    with pytest.raises(AppError) as missing:
+        workforce.get_employee(admin(), other.id)
+    assert missing.value.status_code == 404
+
+
+def test_marcacao_de_outro_tenant_nao_aparece():
+    workforce, repo = service()
+    punch = repo.add(
+        Punch(
+            tenant_id=2,
+            employee_id=1,
+            occurred_at=NOW,
+            source="manual",
+            request_id=None,
+            reason_id=None,
+            note=None,
+            valid=True,
+            voided_at=None,
+            channel=None,
+            qr_image=None,
+            selfie_image=None,
+            face_image=None,
+            qr_key=None,
+            selfie_key=None,
+            face_key=None,
+            client_event_id=None,
+            created_at=NOW,
+        )
+    )
+    with pytest.raises(AppError) as missing:
+        workforce.get_punch(admin(), punch.id)
+    assert missing.value.status_code == 404
