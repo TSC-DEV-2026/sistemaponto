@@ -933,7 +933,7 @@ export function CatalogList({ catalog, presentation }: { catalog: string; presen
       path={entry.path}
       filters={(query) => ({
         ...(entry.kind ? { kind: entry.kind } : {}),
-        ...(query.trim() ? { name: query.trim() } : {}),
+        ...(query.trim() ? { q: query.trim() } : {}),
       })}
       selects={selects}
       newTo={entry.kind ? `${entry.path}/new?kind=${entry.kind}` : `${entry.path}/new`}
@@ -943,18 +943,23 @@ export function CatalogList({ catalog, presentation }: { catalog: string; presen
       nameOf={(item) => item.name}
       detailOf={(item) => {
         const journey = journeyDetail(item)
-        if (journey) return journey
-        if (item.union_name) return [normKindLabel[item.kind || ""] || "", item.union_name].filter((part) => part).join(" · ")
-        if (catalog === "reasons" && item.kind) return reasonUseLabel[item.kind] || item.kind
-        if (typeof item.active === "boolean") return item.active ? "Ativo" : "Inativo"
-        if (item.holiday_date) return showDate(item.holiday_date)
-        return ""
+        if (journey) {
+          return item.codigo_referencia ? `${journey} · Cód. ${item.codigo_referencia}` : journey
+        }
+        const parts = [
+          item.codigo_referencia ? `Cód. ${item.codigo_referencia}` : "",
+          item.union_name ? [normKindLabel[item.kind || ""] || "", item.union_name].filter((part) => part).join(" · ") : "",
+          catalog === "reasons" && item.kind ? reasonUseLabel[item.kind] || item.kind : "",
+          typeof item.active === "boolean" ? (item.active ? "Ativo" : "Inativo") : "",
+          item.holiday_date ? showDate(item.holiday_date) : "",
+        ].filter((part) => part)
+        return parts.join(" · ")
       }}
       empty={entry.empty}
       presentation={presentation}
       searchTitle={organizationCopy[catalog]?.title}
       searchLead={organizationCopy[catalog]?.lead}
-      searchPlaceholder={presentation === "organization" ? "Buscar por nome..." : "Pesquisar"}
+      searchPlaceholder={presentation === "organization" ? "Buscar por nome ou cód. ref...." : "Pesquisar"}
       mark={organizationCopy[catalog]?.mark ?? (catalog === "categories" ? conceptIcon.category : catalog === "jobs" ? conceptIcon.job : catalog === "journeys" ? conceptIcon.journey : undefined)}
     />
   )
@@ -966,7 +971,7 @@ function CategoryValues({ classificationId, canEdit }: { classificationId: numbe
   const [pending, setPending] = useState<number | null>(null)
   const list = usePagedList<NamedRecord>("/category-values", {
     category_id: classificationId,
-    ...(query.trim() ? { name: query.trim() } : {}),
+    ...(query.trim() ? { q: query.trim() } : {}),
   })
 
   const rows = !sort ? list.items : [...list.items].sort((left, right) => left.name.localeCompare(right.name, "pt-BR") * (sort.dir === "asc" ? 1 : -1))
@@ -1008,7 +1013,12 @@ function CategoryValues({ classificationId, canEdit }: { classificationId: numbe
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-tint text-brand-cta" aria-hidden>
                         <conceptIcon.category className="h-[18px] w-[18px]" strokeWidth={1.75} />
                       </span>
-                      <span className="block truncate font-semibold leading-5 text-ui-ink">{item.name}</span>
+                      <div className="min-w-0">
+                        <span className="block truncate font-semibold leading-5 text-ui-ink">{item.name}</span>
+                        {item.codigo_referencia ? (
+                          <span className="block truncate text-sm text-ui-slate">Cód. {item.codigo_referencia}</span>
+                        ) : null}
+                      </div>
                     </div>
                   </td>
                   <td className="w-px whitespace-nowrap px-4 py-3 text-center align-middle">
@@ -1080,6 +1090,7 @@ export function CategoryValueFormPage({ mode }: { mode: "new" | "edit" | "view" 
   const valueId = Number(params.valueId)
   const backTo = `/categories/${classificationId}`
   const [name, setName] = useState("")
+  const [codigoReferencia, setCodigoReferencia] = useState("")
   const [loaded, setLoaded] = useState(mode === "new")
 
   useEffect(() => {
@@ -1102,6 +1113,7 @@ export function CategoryValueFormPage({ mode }: { mode: "new" | "edit" | "view" 
           return
         }
         setName(row.name || "")
+        setCodigoReferencia(row.codigo_referencia || "")
         setLoaded(true)
       })
       .catch((caught: unknown) => {
@@ -1118,9 +1130,13 @@ export function CategoryValueFormPage({ mode }: { mode: "new" | "edit" | "view" 
     event.preventDefault()
     const next = name.trim()
     if (!next) return
+    const code = codigoReferencia.trim() || null
     try {
-      if (mode === "new") await createRecord("/category-values", { category_id: classificationId, name: next })
-      else await updateRecord("/category-values", valueId, { name: next })
+      if (mode === "new") {
+        await createRecord("/category-values", { category_id: classificationId, name: next, codigo_referencia: code })
+      } else {
+        await updateRecord("/category-values", valueId, { name: next, codigo_referencia: code })
+      }
       navigate(backTo)
     } catch {
       // O interceptor já avisou o erro.
@@ -1153,14 +1169,23 @@ export function CategoryValueFormPage({ mode }: { mode: "new" | "edit" | "view" 
           </div>
         </div>
         {mode === "view" ? (
-          <RecordField icon={conceptIcon.category} label="Nome" wide>
-            {name.trim() ? name : <EmptyMark />}
-          </RecordField>
+          <>
+            <RecordField icon={conceptIcon.category} label="Nome" wide>
+              {name.trim() ? name : <EmptyMark />}
+            </RecordField>
+            <RecordField icon={conceptIcon.category} label="Cód. Ref.">
+              {codigoReferencia.trim() ? codigoReferencia : <EmptyMark />}
+            </RecordField>
+          </>
         ) : (
         <ActionForm className="space-y-5" onSubmit={onSubmit}>
           <div className="space-y-2">
             <Label className={moduleLabelClass} htmlFor="classification-value-name">Nome</Label>
             <Input id="classification-value-name" className={moduleFieldClass} required value={name} onChange={(event) => setName(event.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label className={moduleLabelClass} htmlFor="classification-value-codigo">Cód. Ref.</Label>
+            <Input id="classification-value-codigo" className={moduleFieldClass} value={codigoReferencia} onChange={(event) => setCodigoReferencia(event.target.value)} maxLength={64} />
           </div>
           <div className="flex justify-end border-t border-ui-wash pt-5">
             <Button type="submit" className={modulePrimaryClass}>

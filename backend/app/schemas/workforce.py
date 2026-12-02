@@ -36,15 +36,18 @@ VigencyKind = Literal[
 
 class NamedCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
+    codigo_referencia: str | None = Field(default=None, max_length=64)
 
 
 class NamedUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
+    codigo_referencia: str | None = Field(default=None, max_length=64)
 
 
 class NamedOut(BaseModel):
     id: int
     name: str
+    codigo_referencia: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -52,16 +55,19 @@ class NamedOut(BaseModel):
 class CategoryValueCreate(BaseModel):
     category_id: int
     name: str = Field(min_length=1, max_length=255)
+    codigo_referencia: str | None = Field(default=None, max_length=64)
 
 
 class CategoryValueUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
+    codigo_referencia: str | None = Field(default=None, max_length=64)
 
 
 class CategoryValueOut(BaseModel):
     id: int
     category_id: int
     name: str
+    codigo_referencia: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -220,6 +226,7 @@ class ReasonCreate(NamedCreate):
 
 class ReasonUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
+    codigo_referencia: str | None = Field(default=None, max_length=64)
     kind: ReasonKind | None = None
     active: bool | None = None
 

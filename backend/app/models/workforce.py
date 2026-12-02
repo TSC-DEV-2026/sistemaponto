@@ -29,6 +29,7 @@ class Job(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id = _tenant()
     name = Column(String(255), nullable=False)
+    codigo_referencia = Column(String(64), nullable=True)
 
 
 class Category(Base):
@@ -38,6 +39,7 @@ class Category(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id = _tenant()
     name = Column(String(255), nullable=False)
+    codigo_referencia = Column(String(64), nullable=True)
 
 
 class CategoryValue(Base):
@@ -48,6 +50,7 @@ class CategoryValue(Base):
     tenant_id = _tenant()
     category_id = Column(BigInteger, ForeignKey("categories.id"), nullable=False, index=True)
     name = Column(String(255), nullable=False)
+    codigo_referencia = Column(String(64), nullable=True)
 
 
 class Unit(Base):
@@ -57,6 +60,7 @@ class Unit(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id = _tenant()
     name = Column(String(255), nullable=False)
+    codigo_referencia = Column(String(64), nullable=True)
 
 
 class Team(Base):
@@ -67,6 +71,7 @@ class Team(Base):
     tenant_id = _tenant()
     unit_id = Column(BigInteger, ForeignKey("units.id"), nullable=False, index=True)
     name = Column(String(255), nullable=False)
+    codigo_referencia = Column(String(64), nullable=True)
 
 
 class Journey(Base):
@@ -76,6 +81,7 @@ class Journey(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id = _tenant()
     name = Column(String(255), nullable=False)
+    codigo_referencia = Column(String(64), nullable=True)
     morning_start = Column(String(5), nullable=True)
     morning_end = Column(String(5), nullable=True)
     afternoon_start = Column(String(5), nullable=True)
@@ -126,6 +132,7 @@ class Norm(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id = _tenant()
     name = Column(String(255), nullable=False)
+    codigo_referencia = Column(String(64), nullable=True)
     union_name = Column(String(255), nullable=False)
     kind = Column(String(16), nullable=False)
     valid_from = Column(Date, nullable=False)
@@ -156,6 +163,7 @@ class Reason(Base):
     tenant_id = _tenant()
     kind = Column(String(32), nullable=False)
     name = Column(String(255), nullable=False)
+    codigo_referencia = Column(String(64), nullable=True)
     active = Column(Boolean, nullable=False, default=True)
 
 

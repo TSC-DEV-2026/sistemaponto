@@ -30,6 +30,7 @@ function InfoTile({
 
 export function JourneySchedule({
   name,
+  codigoReferencia,
   note,
   kind,
   days,
@@ -38,6 +39,7 @@ export function JourneySchedule({
   cycleDay,
 }: {
   name?: string | null
+  codigoReferencia?: string | null
   note?: string | null
   kind?: string | null
   days?: JourneyDay[]
@@ -51,6 +53,7 @@ export function JourneySchedule({
     <>
       <dl className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
         <InfoTile icon={Clock} label="Nome">{name?.trim() ? name : <EmptyMark />}</InfoTile>
+        <InfoTile icon={FileText} label="Cód. Ref.">{codigoReferencia?.trim() ? codigoReferencia : <EmptyMark />}</InfoTile>
         <InfoTile icon={FileText} label="Observação">
           <span className="whitespace-pre-wrap">{note?.trim() ? note : <EmptyMark />}</span>
         </InfoTile>

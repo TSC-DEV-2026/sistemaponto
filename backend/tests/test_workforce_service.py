@@ -26,6 +26,7 @@ from app.models.workforce import (
     FiscalFile,
     FiscalJob,
     Holiday,
+    Job,
     Norm,
     HourBankEntry,
     Job,
@@ -155,12 +156,21 @@ class Memory:
     def list_rows(self, model, tenant_id: int, *, page: int, limit: int, equals: dict, descending: bool, employee_ids=None):
         if employee_ids is not None and len(employee_ids) == 0:
             return [], 0
+        filters = dict(equals)
+        search = filters.pop("q", None)
         found = []
         for row in self._of(model, tenant_id):
             if employee_ids is not None and row.employee_id not in employee_ids:
                 continue
-            if all(filter_matches(key, getattr(row, key), value) for key, value in equals.items()):
-                found.append(row)
+            if not all(filter_matches(key, getattr(row, key), value) for key, value in filters.items()):
+                continue
+            if search is not None and str(search).strip():
+                needle = str(search).strip().casefold()
+                name = str(getattr(row, "name", "") or "").casefold()
+                code = str(getattr(row, "codigo_referencia", "") or "").casefold()
+                if needle not in name and needle not in code:
+                    continue
+            found.append(row)
         if model is EmployeeVigency and descending:
             found.sort(key=lambda item: (item.valid_to is not None, -item.valid_from.toordinal(), -item.id))
         else:
@@ -184,6 +194,18 @@ class Memory:
             if exclude_id is not None and row.id == exclude_id:
                 continue
             if row.name == name and all(getattr(row, key) == value for key, value in scope.items()):
+                return True
+        return False
+
+    def codigo_referencia_taken(
+        self, model, tenant_id: int, codigo: str, *, exclude_id: int | None, scope: dict
+    ) -> bool:
+        for row in self._of(model, tenant_id):
+            if exclude_id is not None and row.id == exclude_id:
+                continue
+            if getattr(row, "codigo_referencia", None) == codigo and all(
+                getattr(row, key) == value for key, value in scope.items()
+            ):
                 return True
         return False
 
@@ -4479,6 +4501,35 @@ def test_classificacao_guarda_um_valor_e_nao_apaga_o_historico():
         workforce.delete_named(Category, admin(), eyes.id)
     assert blocked_kind.value.status_code == 409
     assert repo.get_row(Category, 1, eyes.id) is not None
+
+
+def test_codigo_referencia_unico_e_busca():
+    workforce, repo = service()
+    first = workforce.create_named(Job, admin(), {"name": "Operador", "codigo_referencia": "OP-01"})
+    assert first.codigo_referencia == "OP-01"
+    with pytest.raises(AppError) as repeated:
+        workforce.create_named(Job, admin(), {"name": "Outro", "codigo_referencia": "OP-01"})
+    assert repeated.value.status_code == 409
+    second = workforce.create_named(Job, admin(), {"name": "Auxiliar", "codigo_referencia": "  "})
+    assert second.codigo_referencia is None
+    listed, total = workforce.list_named(Job, admin(), 1, 20, {"q": "OP-01"})
+    assert total == 1
+    assert listed[0].id == first.id
+    eyes = workforce.create_named(Category, admin(), {"name": "Turno"})
+    morning = workforce.create_named(
+        CategoryValue, admin(), {"category_id": eyes.id, "name": "Manhã", "codigo_referencia": "T1"}
+    )
+    with pytest.raises(AppError) as value_repeated:
+        workforce.create_named(
+            CategoryValue, admin(), {"category_id": eyes.id, "name": "Tarde", "codigo_referencia": "T1"}
+        )
+    assert value_repeated.value.status_code == 409
+    other = workforce.create_named(Category, admin(), {"name": "Setor"})
+    other_value = workforce.create_named(
+        CategoryValue, admin(), {"category_id": other.id, "name": "Manhã", "codigo_referencia": "T1"}
+    )
+    assert other_value.codigo_referencia == "T1"
+    assert repo.get_row(CategoryValue, 1, morning.id).codigo_referencia == "T1"
 
 
 def test_lista_filtra_por_categoria():
