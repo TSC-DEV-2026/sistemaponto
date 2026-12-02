@@ -61,7 +61,6 @@ from app.core.workforce import (
     AUDIT_ACTION,
     BR,
     CERTIFICATE_CONFLICT,
-    COST_CENTER_CLASSIFICATION,
     MANUAL_OCCURRENCE_KINDS,
     OCCURRENCE_FOR_REQUEST,
     NORM_KINDS,
@@ -89,7 +88,6 @@ from app.models.workforce import (
     ClosingEvent,
     ClosingMember,
     ClosingJourneyPin,
-    CostCenter,
     Employee,
     EmployeeVigency,
     FaceEmbedding,
@@ -134,7 +132,6 @@ def clear_face_registry_cache() -> None:
 
 UNIQUE_MODELS = {
     Job,
-    CostCenter,
     Category,
     CategoryValue,
     Unit,
@@ -155,7 +152,6 @@ _KEEP_VIGENCY = {
 REF_MODELS = {
     "job": Job,
     "journey": Journey,
-    "cost_center": CostCenter,
     "unit": Unit,
     "team": Team,
     "norm": Norm,
@@ -164,7 +160,6 @@ REF_MODELS = {
 BULK_KINDS = (
     "job",
     "journey",
-    "cost_center",
     "category",
     "team",
     "norm",
@@ -240,8 +235,6 @@ class WorkforceService:
 
     def list_named(self, model, scope: Scope, page: int, limit: int, equals: dict):
         self._known(scope)
-        if model is CostCenter:
-            return self._list_cost_centers(scope, page, limit, equals)
         rows, total = self.repo.list_rows(model, scope.tenant_id, page=page, limit=limit, equals=equals, descending=False)
         if model is Journey:
             rows = self._present_journeys(scope, rows)
@@ -249,8 +242,6 @@ class WorkforceService:
 
     def get_named(self, model, scope: Scope, row_id: int):
         self._known(scope)
-        if model is CostCenter:
-            return self._cost_center_value(scope, row_id)
         row = self._row(model, scope, row_id)
         if model is Journey:
             return self._present_journey(scope, row)
@@ -258,8 +249,6 @@ class WorkforceService:
 
     def create_named(self, model, scope: Scope, data: dict):
         self._staff(scope)
-        if model is CostCenter:
-            return self._create_cost_center_value(scope, data)
         if model is Journey:
             return self._create_journey(scope, data)
         payload = self._prepare_named(model, scope, data, current=None)
@@ -268,8 +257,6 @@ class WorkforceService:
 
     def update_named(self, model, scope: Scope, row_id: int, data: dict):
         self._staff(scope)
-        if model is CostCenter:
-            return self._rename_cost_center_value(scope, row_id, data)
         if model is Journey:
             return self._update_journey(scope, row_id, data)
         row = self._row(model, scope, row_id)
@@ -288,9 +275,6 @@ class WorkforceService:
 
     def delete_named(self, model, scope: Scope, row_id: int) -> None:
         self._staff(scope)
-        if model is CostCenter:
-            self._delete_cost_center_value(scope, row_id)
-            return
         row = self._row(model, scope, row_id)
         if model is Category:
             self._delete_category(scope, row)
@@ -333,13 +317,7 @@ class WorkforceService:
         matched: set[int] | None = None
         raw_values = filters.pop("category_value_id", None)
         filters.pop("category_id", None)
-        if "union_id" in filters and "norm_id" not in filters:
-            filters["norm_id"] = filters.pop("union_id")
-        else:
-            filters.pop("union_id", None)
         value_ids = self._id_list(raw_values) if raw_values else []
-        if "cost_center_id" in filters:
-            value_ids.append(int(filters.pop("cost_center_id")))
         if value_ids:
             found = self._category_value_ids(scope, value_ids, day)
             matched = found if matched is None else matched & found
@@ -392,7 +370,6 @@ class WorkforceService:
                 "situation": None,
                 "job_label": None,
                 "journey_label": None,
-                "cost_center_label": None,
                 "unit_label": None,
                 "team_label": None,
                 "norm_label": None,
@@ -549,9 +526,8 @@ class WorkforceService:
         valid_from = data["valid_from"]
         self._assert_open(scope.tenant_id, valid_from, employee.id)
         category_id = None
-        if kind in {"category", "cost_center"}:
-            category_id, reference_id, label = self._category_choice(scope, kind, data.get("reference_id"))
-            kind = "category"
+        if kind == "category":
+            category_id, reference_id, label = self._category_choice(scope, data.get("reference_id"))
         else:
             reference_id, label = self._vigency_target(scope, employee, kind, data, valid_from)
         if kind == "status" and label == "active" and not self._occupies(employee.id, self.today()):
@@ -691,11 +667,10 @@ class WorkforceService:
         note = self._note(data.get("note"))
         extras: list[tuple[str, int, str]] = []
         category_id = None
-        if kind in {"category", "cost_center"}:
+        if kind == "category":
             if data.get("reference_id") is None:
                 raise AppError(400, "Selecione o cadastro")
-            category_id, reference_id, label = self._category_choice(scope, kind, data.get("reference_id"))
-            kind = "category"
+            category_id, reference_id, label = self._category_choice(scope, data.get("reference_id"))
         elif kind == "status":
             label = str(data.get("label") or "").strip()
             if label not in STATUS_LABELS:
@@ -2226,10 +2201,6 @@ class WorkforceService:
 
     def _place_sets(self, filters: dict) -> tuple[dict[str, set[int]], str | None]:
         found: dict[str, set[int]] = {}
-        if "union_id" in filters and "norm_id" not in filters:
-            filters["norm_id"] = filters.pop("union_id")
-        else:
-            filters.pop("union_id", None)
         for key, kind in (
             ("unit_id", "unit"),
             ("team_id", "team"),
@@ -3854,7 +3825,6 @@ class WorkforceService:
                 raise AppError(409, message)
         kind_by_model = {
             Job: "job",
-            CostCenter: "cost_center",
             Unit: "unit",
             Team: "team",
             Journey: "journey",
@@ -4051,10 +4021,7 @@ class WorkforceService:
             for item in current_managers
         ]
         body["manager_label"] = ", ".join(item["name"] for item in body["managers"]) or None
-        chosen = cards or []
-        body["categories"] = chosen
-        cost = next((item for item in chosen if item["name"] == COST_CENTER_CLASSIFICATION), None)
-        body["cost_center_label"] = cost["value_name"] if cost else None
+        body["categories"] = cards or []
         return body
 
     def _id_list(self, raw) -> list[int]:
@@ -4087,13 +4054,11 @@ class WorkforceService:
             matched = found if matched is None else matched & found
         return matched or set()
 
-    def _category_choice(self, scope: Scope, kind: str, reference_id):
+    def _category_choice(self, scope: Scope, reference_id):
         if reference_id is None:
             raise AppError(400, "Selecione o cadastro")
         value = self._row(CategoryValue, scope, int(reference_id))
         category = self._row(Category, scope, int(value.category_id))
-        if kind == "cost_center" and category.name != COST_CENTER_CLASSIFICATION:
-            raise AppError(400, "Selecione um valor do centro de custo")
         return category.id, value.id, value.name
 
     def _cards_on(self, rows: list[Employee], day: date) -> dict[int, list[dict]]:
@@ -4157,46 +4122,6 @@ class WorkforceService:
         if len(digits) != 11:
             return self._shown(digits)
         return f"{digits[:3]}.{digits[3:6]}.{digits[6:9]}-{digits[9:]}"
-
-    def _cost_center_category(self, scope: Scope, *, create: bool) -> Category | None:
-        found = self.repo.category_named(scope.tenant_id, COST_CENTER_CLASSIFICATION)
-        if found is None and create:
-            found = self.repo.add(Category(tenant_id=scope.tenant_id, name=COST_CENTER_CLASSIFICATION))
-        return found
-
-    def _list_cost_centers(self, scope: Scope, page: int, limit: int, equals: dict):
-        category = self._cost_center_category(scope, create=False)
-        if category is None:
-            return [], 0
-        filters = {"category_id": category.id}
-        if "name" in equals:
-            filters["name"] = equals["name"]
-        return self.repo.list_rows(
-            CategoryValue, scope.tenant_id, page=page, limit=limit, equals=filters, descending=False
-        )
-
-    def _cost_center_value(self, scope: Scope, row_id: int) -> CategoryValue:
-        value = self._row(CategoryValue, scope, row_id)
-        category = self._row(Category, scope, int(value.category_id))
-        if category.name != COST_CENTER_CLASSIFICATION:
-            raise AppError(404, "Registro não encontrado")
-        return value
-
-    def _create_cost_center_value(self, scope: Scope, data: dict) -> CategoryValue:
-        category = self._cost_center_category(scope, create=True)
-        return self.create_named(
-            CategoryValue,
-            scope,
-            {"name": data.get("name"), "category_id": category.id},
-        )
-
-    def _rename_cost_center_value(self, scope: Scope, row_id: int, data: dict) -> CategoryValue:
-        value = self._cost_center_value(scope, row_id)
-        return self.update_named(CategoryValue, scope, value.id, data)
-
-    def _delete_cost_center_value(self, scope: Scope, row_id: int) -> None:
-        value = self._cost_center_value(scope, row_id)
-        self.delete_named(CategoryValue, scope, value.id)
 
     def _delete_category(self, scope: Scope, row: Category) -> None:
         if self.repo.count_model(EmployeeVigency, category_id=row.id):

@@ -31,15 +31,6 @@ class Job(Base):
     name = Column(String(255), nullable=False)
 
 
-class CostCenter(Base):
-    __tablename__ = "cost_centers"
-    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_cost_center_tenant_name"),)
-
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    tenant_id = _tenant()
-    name = Column(String(255), nullable=False)
-
-
 class Category(Base):
     __tablename__ = "categories"
     __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_category_tenant_name"),)

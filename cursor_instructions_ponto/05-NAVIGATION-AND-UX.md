@@ -59,10 +59,9 @@ Evitar:
 
 ```text
 Histórico
-├── Cargos
+├── Funções
 ├── Jornadas
-├── Centros de Custo
-├── Setores
+├── Categorias
 └── Equipes
 ```
 

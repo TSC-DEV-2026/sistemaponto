@@ -42,8 +42,8 @@ Exemplos:
 - dashboard;
 - organização;
 - funcionários;
-- cargos;
-- centros de custo;
+- funções;
+- categorias;
 - jornadas;
 - apuração;
 - banco de horas;
@@ -142,13 +142,12 @@ Alterações relevantes devem preservar histórico e vigência.
 
 Exemplos:
 
-- cargo;
+- função;
 - jornada;
-- centro de custo;
-- unidade;
-- setor;
+- categoria;
+- empresa;
 - equipe;
-- sindicato;
+- norma;
 - gestor;
 - situação do funcionário;
 - ajustes;
@@ -165,7 +164,7 @@ Exemplo:
 
 e não:
 
-`Histórico > Cargos`, `Histórico > Jornadas`, etc.
+`Histórico > Funções`, `Histórico > Jornadas`, etc.
 
 ### 4.5. Dashboard é operacional
 

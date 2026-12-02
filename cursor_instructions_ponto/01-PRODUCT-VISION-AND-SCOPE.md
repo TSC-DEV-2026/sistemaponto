@@ -119,16 +119,16 @@ Relatórios
 
 ### Organização
 
-- Unidades
-- Setores
+- Empresas
 - Equipes
+- Categorias
 
 ### Quadro
 
 - Funcionários
-- Cargos
+- Funções
 - Jornadas
-- Centros de Custo
+- Categorias
 
 ### Ponto
 
@@ -178,10 +178,9 @@ Aba de Ponto. O nome na tela é Fechamento.
 
 ### Regras Trabalhistas
 
-- Sindicatos
-- Convenções / Acordos
+- Normas
 - Feriados
-- Regras de Ponto
+- Motivos
 
 ### Permissões e Acessos
 

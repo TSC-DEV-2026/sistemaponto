@@ -15,7 +15,6 @@ from app.models.workforce import (
     Audit,
     Charge,
     Category,
-    CostCenter,
     CategoryValue,
     Closing,
     ClosingEvent,
@@ -4480,9 +4479,6 @@ def test_classificacao_guarda_um_valor_e_nao_apaga_o_historico():
         workforce.delete_named(Category, admin(), eyes.id)
     assert blocked_kind.value.status_code == 409
     assert repo.get_row(Category, 1, eyes.id) is not None
-    center = workforce.create_named(CostCenter, admin(), {"name": "Obra A"})
-    assert repo.get_row(CostCenter, 1, center.id) is None
-    assert repo.get_row(CategoryValue, 1, center.id).name == "Obra A"
 
 
 def test_lista_filtra_por_categoria():

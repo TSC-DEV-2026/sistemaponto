@@ -204,8 +204,8 @@ Não implementar sem decisão futura explícita:
 - dashboard de equipe;
 - funcionários de terceiros;
 - gestão de pessoas;
-- alteração de cargos;
-- alteração de centros de custo;
+- alteração de funções;
+- alteração de categorias;
 - configuração de jornadas;
 - aprovação de solicitações;
 - fechamento;

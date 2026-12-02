@@ -8,7 +8,6 @@ BR = ZoneInfo("America/Sao_Paulo")
 VIGENCY_KINDS = (
     "job",
     "journey",
-    "cost_center",
     "category",
     "unit",
     "team",
@@ -16,7 +15,6 @@ VIGENCY_KINDS = (
     "manager",
     "status",
 )
-COST_CENTER_CLASSIFICATION = "Centro de custo"
 STATUS_LABELS = ("active", "dismissed")
 REQUEST_KINDS = ("adjustment", "allowance", "certificate", "leave", "vacation")
 DECISIONS = ("approved", "rejected", "cancelled")
@@ -69,12 +67,9 @@ CERTIFICATE_CONFLICT = "período abonado conflita com registro de ponto"
 AUDIT_ACTION = {
     "job": "Alteração de função",
     "journey": "Alteração de jornada",
-    "cost_center": "Alteração de centro de custo",
     "category": "Alteração de categoria",
     "unit": "Alteração de empresa",
-    "sector": "Alteração de setor",
     "team": "Alteração de equipe",
-    "union": "Alteração de sindicato",
     "norm": "Alteração de norma",
     "manager": "Alteração de gestor",
     "status": "Alteração de situação",

@@ -4,7 +4,6 @@ const tabAliases: Record<string, string> = {
   jornadas: "journeys",
   grupos: "categories",
   groups: "categories",
-  centros: "categories",
   apuracao: "calculations",
   calculation: "calculations",
   banco: "hour-bank",
@@ -95,9 +94,6 @@ export function legacyPath(pathname: string, search: string) {
   else if (path === "/agreements") path = "/punch-rules"
   path = swapPrefix(path, "/time-clock", "/punches")
   path = swapPrefix(path, "/notifications", "/notices")
-  if (path.startsWith("/staff/cost-centers")) {
-    return "/structure?tab=categories"
-  }
   if (path === "/sectors" || path.startsWith("/sectors/") || path === "/organization/sectors" || path.startsWith("/organization/sectors/")) {
     return "/structure?tab=teams"
   }

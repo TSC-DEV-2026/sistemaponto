@@ -46,7 +46,6 @@ def test_lista_e_filtro_sem_sql():
         "tenants",
         "memberships",
         "jobs",
-        "cost-centers",
         "categories",
         "category-values",
         "units",
