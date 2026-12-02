@@ -12,7 +12,7 @@ class DeviceApi {
         connectTimeout: const Duration(seconds: 8),
         sendTimeout: const Duration(seconds: 45),
         receiveTimeout: const Duration(seconds: 45),
-        headers: {'X-Client': 'mobile'},
+        headers: {'X-Client': 'device'},
       ),
     );
   }

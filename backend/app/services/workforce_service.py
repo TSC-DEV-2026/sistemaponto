@@ -912,9 +912,10 @@ class WorkforceService:
             row.selfie_url = None
             row.face_url = None
             return
-        row.qr_url = self._photo_url(getattr(row, "qr_key", None))
-        row.selfie_url = self._photo_url(getattr(row, "selfie_key", None))
-        row.face_url = self._photo_url(getattr(row, "face_key", None))
+        tenant_id = getattr(row, "tenant_id", None)
+        row.qr_url = self._photo_url(getattr(row, "qr_key", None), tenant_id=tenant_id)
+        row.selfie_url = self._photo_url(getattr(row, "selfie_key", None), tenant_id=tenant_id)
+        row.face_url = self._photo_url(getattr(row, "face_key", None), tenant_id=tenant_id)
 
     def create_punch(
         self,
@@ -4037,7 +4038,7 @@ class WorkforceService:
             "registration_number": row.registration_number,
             "clock_method": row.clock_method or "simple",
             "face_key": row.face_key,
-            "face_url": self._photo_url(row.face_key),
+            "face_url": self._photo_url(row.face_key, tenant_id=row.tenant_id),
         }
         for kind, field in KIND_FIELD.items():
             if kind == "manager":
@@ -4420,16 +4421,16 @@ class WorkforceService:
             return len(rows) > 0
         return any(starts_at <= row.occurred_at <= ends_at for row in rows)
 
-    def _photo_url(self, key: str | None) -> str | None:
+    def _photo_url(self, key: str | None, *, tenant_id: int | None = None) -> str | None:
         if not key:
             return None
         try:
-            return self.files.presign_get(key)
+            return self.files.presign_get(key, tenant_id=tenant_id)
         except AppError:
             return None
 
     def _show_document(self, row: Occurrence) -> Occurrence:
-        row.photo_url = self._photo_url(row.photo_key)
+        row.photo_url = self._photo_url(row.photo_key, tenant_id=row.tenant_id)
         return row
 
     def _bounded(self, value, limit: int) -> str | None:
@@ -4639,7 +4640,7 @@ class WorkforceService:
             "crm": row.crm,
             "doctor_name": row.doctor_name,
             "photo_key": row.photo_key,
-            "photo_url": self._photo_url(row.photo_key),
+            "photo_url": self._photo_url(row.photo_key, tenant_id=row.tenant_id),
             "punches": moments,
             "decision_note": row.decision_note,
             "decided_at": row.decided_at,

@@ -10,6 +10,7 @@ import { fieldClass } from "@/components/workforce/CatalogPanel"
 import { moduleFieldClass, moduleLabelClass, modulePrimaryClass } from "@/components/workforce/module-visual"
 import { cn } from "@/utils/cn"
 import { brazilMoment, isCertificateKind, isVacationKind } from "@/utils/labels"
+import { safeHref } from "@/utils/safe-url"
 
 export type TimeOffDraft = {
   mode: "days" | "hours"
@@ -301,11 +302,12 @@ export function TimeOffFields({
 }
 
 export function DocumentLink({ href, label = "Ver documento", className }: { href: string | null; label?: string; className?: string }) {
-  if (!href) {
+  const safe = safeHref(href)
+  if (!safe) {
     return null
   }
   return (
-    <a className={className || "font-medium"} href={href} target="_blank" rel="noreferrer">
+    <a className={className || "font-medium"} href={safe} target="_blank" rel="noopener noreferrer">
       {label}
     </a>
   )

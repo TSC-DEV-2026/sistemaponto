@@ -23,6 +23,7 @@ import { useAuthStore } from "@/store/auth.store"
 import { toastError } from "@/store/toast.store"
 import { cn } from "@/utils/cn"
 import { formatCpf, onlyDigits } from "@/utils/digits"
+import { safeHref } from "@/utils/safe-url"
 import { isoWeekday } from "@/pages/workforce/journey"
 import { conceptIcon } from "@/utils/concept-icons"
 import { clockMethodLabel, showDate, situationLabel } from "@/utils/labels"
@@ -788,10 +789,10 @@ export function EmployeeFormPage() {
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-cta" strokeWidth={1.75} aria-hidden />
                 <p className="text-sm leading-6 text-ui-slate-deep">
                   A foto de referência já foi enviada neste cadastro.
-                  {faceUrl ? (
+                  {faceUrl && safeHref(faceUrl) ? (
                     <>
                       {" "}
-                      <a className="font-medium text-brand-cta" href={faceUrl} target="_blank" rel="noreferrer">
+                      <a className="font-medium text-brand-cta" href={safeHref(faceUrl) as string} target="_blank" rel="noopener noreferrer">
                         Ver foto
                       </a>
                       .
