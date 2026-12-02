@@ -5,6 +5,7 @@ import { apiErrorMessage } from "@/utils/api-error"
 export type NamedRecord = {
   id: number
   name: string
+  codigo_referencia?: string | null
   unit_id?: number
   union_name?: string | null
   kind?: string

@@ -35,7 +35,7 @@ from app.models.workforce import (
 )
 
 
-CONTAINS_KEYS = frozenset({"name", "full_name"})
+CONTAINS_KEYS = frozenset({"name", "full_name", "codigo_referencia"})
 
 
 def contains_pattern(value: str) -> str:
@@ -89,6 +89,14 @@ def _apply_filters(query, model, equals: dict):
         else:
             query = query.filter(column == value)
     return query
+
+
+def _apply_text_search(query, model, text: str):
+    pattern = contains_pattern(text)
+    name_match = model.name.ilike(pattern, escape="\\")
+    if hasattr(model, "codigo_referencia"):
+        return query.filter(or_(name_match, model.codigo_referencia.ilike(pattern, escape="\\")))
+    return query.filter(name_match)
 
 
 def _same_reference(reference: int | None, reference_id: int | None, reference_ids: set[int] | None) -> bool:
@@ -221,10 +229,14 @@ class WorkforceRepository:
     ):
         if employee_ids is not None and len(employee_ids) == 0:
             return [], 0
+        filters = dict(equals)
+        search = filters.pop("q", None)
         query = self.db.query(model).filter(model.tenant_id == tenant_id)
         if employee_ids is not None:
             query = query.filter(model.employee_id.in_(employee_ids))
-        query = _apply_filters(query, model, equals)
+        query = _apply_filters(query, model, filters)
+        if search is not None and str(search).strip():
+            query = _apply_text_search(query, model, str(search).strip())
         total = query.count()
         if model is EmployeeVigency and descending:
             order = (
@@ -251,6 +263,16 @@ class WorkforceRepository:
 
     def name_taken(self, model, tenant_id: int, name: str, *, exclude_id: int | None, scope: dict) -> bool:
         query = self.db.query(model).filter(model.tenant_id == tenant_id, model.name == name)
+        for key, value in scope.items():
+            query = query.filter(getattr(model, key) == value)
+        if exclude_id is not None:
+            query = query.filter(model.id != exclude_id)
+        return query.first() is not None
+
+    def codigo_referencia_taken(
+        self, model, tenant_id: int, codigo: str, *, exclude_id: int | None, scope: dict
+    ) -> bool:
+        query = self.db.query(model).filter(model.tenant_id == tenant_id, model.codigo_referencia == codigo)
         for key, value in scope.items():
             query = query.filter(getattr(model, key) == value)
         if exclude_id is not None:

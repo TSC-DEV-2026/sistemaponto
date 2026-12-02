@@ -140,6 +140,7 @@ UNIQUE_MODELS = {
     Norm,
     Reason,
 }
+CODIGO_MODELS = frozenset(UNIQUE_MODELS)
 _KEEP_VIGENCY = {
     "job": "Mantenha ao menos uma função.",
     "journey": "Mantenha ao menos uma jornada.",
@@ -253,6 +254,7 @@ class WorkforceService:
             return self._create_journey(scope, data)
         payload = self._prepare_named(model, scope, data, current=None)
         self._unique_name(model, scope.tenant_id, payload, exclude_id=None)
+        self._unique_codigo(model, scope.tenant_id, payload, exclude_id=None)
         return self.repo.add(model(tenant_id=scope.tenant_id, **payload))
 
     def update_named(self, model, scope: Scope, row_id: int, data: dict):
@@ -269,6 +271,12 @@ class WorkforceService:
                 "category_id": payload.get("category_id", getattr(row, "category_id", None)),
             }
             self._unique_name(model, scope.tenant_id, merged, exclude_id=row.id)
+        if "codigo_referencia" in payload:
+            merged_code = {
+                "codigo_referencia": payload["codigo_referencia"],
+                "category_id": payload.get("category_id", getattr(row, "category_id", None)),
+            }
+            self._unique_codigo(model, scope.tenant_id, merged_code, exclude_id=row.id)
         for key, value in payload.items():
             setattr(row, key, value)
         return self.repo.add(row)
@@ -3288,7 +3296,9 @@ class WorkforceService:
         name = str(data.get("name") or "").strip()
         if not name:
             raise AppError(400, "Informe o nome")
+        codigo = self._codigo_referencia(data.get("codigo_referencia"))
         self._unique_name(Journey, scope.tenant_id, {"name": name}, exclude_id=None)
+        self._unique_codigo(Journey, scope.tenant_id, {"codigo_referencia": codigo}, exclude_id=None)
         spec = self._spec_from(data, current=None)
         when = data.get("valid_from") or ORIGIN
         spec.valid_from = when
@@ -3299,6 +3309,7 @@ class WorkforceService:
             Journey(
                 tenant_id=scope.tenant_id,
                 name=name,
+                codigo_referencia=codigo,
                 note=self._note(data.get("note")),
                 morning_start=morning,
                 morning_end=morning_end,
@@ -3320,6 +3331,10 @@ class WorkforceService:
                 raise AppError(400, "Informe o nome")
             self._unique_name(Journey, scope.tenant_id, {"name": name}, exclude_id=journey.id)
             journey.name = name
+        if "codigo_referencia" in data:
+            codigo = self._codigo_referencia(data.get("codigo_referencia"))
+            self._unique_codigo(Journey, scope.tenant_id, {"codigo_referencia": codigo}, exclude_id=journey.id)
+            journey.codigo_referencia = codigo
         if "note" in data:
             journey.note = self._note(data.get("note"))
         if self._journey_content_sent(data):
@@ -3519,6 +3534,7 @@ class WorkforceService:
         return SimpleNamespace(
             id=journey.id,
             name=journey.name,
+            codigo_referencia=journey.codigo_referencia,
             note=journey.note,
             kind=chosen.kind,
             morning_start=morning,
@@ -3800,7 +3816,15 @@ class WorkforceService:
                 raise AppError(400, "Selecione a categoria")
             self._row(Category, scope, int(category_id))
             payload["category_id"] = int(category_id)
+        if model in CODIGO_MODELS and (current is None or "codigo_referencia" in data):
+            payload["codigo_referencia"] = self._codigo_referencia(data.get("codigo_referencia"))
         return payload
+
+    def _codigo_referencia(self, raw) -> str | None:
+        if raw is None:
+            return None
+        text = str(raw).strip()
+        return text or None
 
     def _unique_name(self, model, tenant_id: int, payload: dict, exclude_id: int | None) -> None:
         if model not in UNIQUE_MODELS or "name" not in payload:
@@ -3814,6 +3838,21 @@ class WorkforceService:
             scope["category_id"] = payload["category_id"]
         if self.repo.name_taken(model, tenant_id, payload["name"], exclude_id=exclude_id, scope=scope):
             raise AppError(409, "Já existe um cadastro com esse nome")
+
+    def _unique_codigo(self, model, tenant_id: int, payload: dict, exclude_id: int | None) -> None:
+        if model not in CODIGO_MODELS or "codigo_referencia" not in payload:
+            return
+        codigo = payload.get("codigo_referencia")
+        if not codigo:
+            return
+        scope = {}
+        if model is CategoryValue:
+            category_id = payload.get("category_id")
+            if category_id is None:
+                return
+            scope["category_id"] = category_id
+        if self.repo.codigo_referencia_taken(model, tenant_id, codigo, exclude_id=exclude_id, scope=scope):
+            raise AppError(409, "Já existe um cadastro com esse cód. ref.")
 
     def _guard_catalog(self, model, row) -> None:
         checks = {

@@ -70,6 +70,7 @@ export function JourneyRecordPage({ mode }: { mode: "new" | "edit" | "view" }) {
   const canEdit = canOperate(useAuthStore((state) => state.user?.role))
   const id = Number(params.id)
   const [name, setName] = useState("")
+  const [codigoReferencia, setCodigoReferencia] = useState("")
   const [note, setNote] = useState("")
   const [kind, setKind] = useState<JourneyKind>("programada")
   const [days, setDays] = useState<DayDraft[]>(() => toDraft(standardWeek()))
@@ -99,6 +100,7 @@ export function JourneyRecordPage({ mode }: { mode: "new" | "edit" | "view" }) {
         const nextKind: JourneyKind = row.kind === "carga" || row.kind === "livre" ? row.kind : "programada"
         const nextDays = row.days && row.days.length > 0 ? toDraft(row.days) : toDraft(standardWeek())
         setName(row.name || "")
+        setCodigoReferencia(row.codigo_referencia || "")
         setNote(row.note || "")
         setKind(nextKind)
         setDays(nextDays)
@@ -179,6 +181,7 @@ export function JourneyRecordPage({ mode }: { mode: "new" | "edit" | "view" }) {
     }
     const body: Record<string, unknown> = {
       name: trimmed,
+      codigo_referencia: codigoReferencia.trim() || null,
       note: note.trim() || null,
       kind,
       flexible: kind === "programada" ? flexible : false,
@@ -219,7 +222,7 @@ export function JourneyRecordPage({ mode }: { mode: "new" | "edit" | "view" }) {
         <BackLink to={entry.backTo} appearance="detail" />
         <section className="w-full rounded-xl border border-ui-line-soft bg-white p-5 shadow-[0_8px_24px_rgb(var(--ui-shadow)/0.04)] sm:p-6">
           <h2 className="text-2xl font-bold tracking-tight text-ui-ink-strong">Informações da jornada</h2>
-          <JourneySchedule name={name} note={note} kind={kind} days={plainDays(days)} weeklyMinutes={weeklyToMinutes(weekly)} flexible={flexible} />
+          <JourneySchedule name={name} codigoReferencia={codigoReferencia} note={note} kind={kind} days={plainDays(days)} weeklyMinutes={weeklyToMinutes(weekly)} flexible={flexible} />
         </section>
       </div>
     )
@@ -242,6 +245,10 @@ export function JourneyRecordPage({ mode }: { mode: "new" | "edit" | "view" }) {
         <div className="space-y-2">
           <Label className={moduleLabelClass} htmlFor="journey-name">Nome</Label>
           <Input id="journey-name" className={moduleFieldClass} required value={name} onChange={(event) => setName(event.target.value)} />
+        </div>
+        <div className="space-y-2">
+          <Label className={moduleLabelClass} htmlFor="journey-codigo">Cód. Ref.</Label>
+          <Input id="journey-codigo" className={moduleFieldClass} value={codigoReferencia} onChange={(event) => setCodigoReferencia(event.target.value)} maxLength={64} />
         </div>
         <div className="space-y-2">
           <Label className={moduleLabelClass} htmlFor="journey-kind">Tipo</Label>
