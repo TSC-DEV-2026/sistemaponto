@@ -65,6 +65,13 @@ class AccountScreen extends ConsumerWidget {
             icon: LucideIcons.logOut,
             label: 'Sair',
           ),
+          const SizedBox(height: 8),
+          BusyButton(
+            kind: BusyButtonKind.outlined,
+            onPressed: () => ref.read(authProvider.notifier).logoutAll(),
+            icon: LucideIcons.logOut,
+            label: 'Sair de todos os dispositivos',
+          ),
         ],
       ),
     );

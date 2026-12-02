@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom"
 
 import { TenantSwitcher } from "@/components/layouts/TenantSwitcher"
 import { headingFor } from "@/page-headings"
-import { logout } from "@/services/auth.service"
+import { logout, logoutAll } from "@/services/auth.service"
 import { unreadNoticeCount } from "@/services/workforce.service"
 import { useAuthStore } from "@/store/auth.store"
 import { cn } from "@/utils/cn"
@@ -141,6 +141,16 @@ export function AppHeader() {
     }
   }
 
+  async function sairTodos() {
+    setPhase("closed")
+    try {
+      await logoutAll()
+    } finally {
+      useAuthStore.getState().clear()
+      navigate("/login")
+    }
+  }
+
   const mark = user?.full_name ? initials(user.full_name) : ""
 
   return (
@@ -215,6 +225,10 @@ export function AppHeader() {
                 <button role="menuitem" type="button" className="profile-item profile-item-danger flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[13px]" onClick={() => void sair()}>
                   <LogOut className="profile-item-icon h-[17px] w-[17px] shrink-0" strokeWidth={1.75} />
                   Sair
+                </button>
+                <button role="menuitem" type="button" className="profile-item profile-item-danger flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[13px]" onClick={() => void sairTodos()}>
+                  <LogOut className="profile-item-icon h-[17px] w-[17px] shrink-0" strokeWidth={1.75} />
+                  Sair de todos os dispositivos
                 </button>
               </div>
             ) : null}

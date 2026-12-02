@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Body, Depends, Query, Request
 
-from app.api.cookies import clear_auth_cookies
+from app.api.cookies import clear_auth_cookies, no_store
 from app.api.dependencies.auth import get_actor, optional_actor
 from app.api.dependencies.services import get_auth_service
 from app.api.responses import json_data
 from app.api.transport import read_refresh, respond_session, use_cookie_transport
+from app.core.account_limit import check_account_limit
+from app.core.dpop import require_dpop
 from app.core.exceptions import AppError
 from app.core.limiter import limiter
 from app.schemas.auth import (
@@ -27,6 +29,27 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 FORGOT_MESSAGE = "Se o e-mail existir, enviaremos as instruções."
 
 
+def _client(request: Request) -> str:
+    return "mobile" if request.headers.get("x-client", "").strip().lower() == "mobile" else "web"
+
+
+def _label(request: Request) -> str | None:
+    agent = request.headers.get("user-agent", "").strip()
+    return agent[:255] or None
+
+
+def _dpop_jkt(request: Request, *, access_token: str | None = None) -> str | None:
+    if _client(request) != "mobile":
+        return None
+    url = str(request.url).split("?")[0]
+    return require_dpop(
+        proof=request.headers.get("dpop"),
+        method=request.method,
+        url=url,
+        access_token=access_token,
+    )
+
+
 @router.post(
     "/register",
     response_model=Envelope[SessionOut],
@@ -36,10 +59,12 @@ FORGOT_MESSAGE = "Se o e-mail existir, enviaremos as instruções."
 )
 @limiter.limit("10/minute")
 def register(request: Request, body: RegisterCreate, service: AuthService = Depends(get_auth_service)):
-    result = service.register(body)
+    check_account_limit("register", body.cpf)
+    jkt = _dpop_jkt(request)
+    result = service.register(body, client=_client(request), label=_label(request), dpop_jkt=jkt)
     if result.session is None:
         return json_data(result.view.model_dump(mode="json"), status_code=201)
-    return respond_session(request, result.session, status_code=201)
+    return no_store(respond_session(request, result.session, status_code=201))
 
 
 @router.post(
@@ -50,8 +75,10 @@ def register(request: Request, body: RegisterCreate, service: AuthService = Depe
 )
 @limiter.limit("10/minute")
 def login(request: Request, body: LoginIn, service: AuthService = Depends(get_auth_service)):
-    issued = service.login(body.cpf, body.password)
-    return respond_session(request, issued)
+    check_account_limit("login", body.cpf)
+    jkt = _dpop_jkt(request)
+    issued = service.login(body.cpf, body.password, client=_client(request), label=_label(request), dpop_jkt=jkt)
+    return no_store(respond_session(request, issued))
 
 
 @router.post(
@@ -69,23 +96,55 @@ def refresh_session(
     raw = read_refresh(request, body.refresh_token if body else None)
     if not raw:
         raise AppError(401, "Não autenticado")
-    return respond_session(request, service.refresh(raw))
+    jkt = _dpop_jkt(request)
+    return no_store(
+        respond_session(
+            request,
+            service.refresh(raw, client=_client(request), label=_label(request), dpop_jkt=jkt),
+        )
+    )
 
 
 @router.post(
     "/logout",
     response_model=Envelope[None],
-    summary="Encerrar sessão",
-    description="Revoga os refresh desta API e, no site, apaga os cookies. Sem refresh vivo, o access deixa de valer.",
+    summary="Encerrar este aparelho",
+    description="Revoga só a sessão corrente. No site, apaga os cookies.",
 )
 def logout(request: Request, service: AuthService = Depends(get_auth_service)):
     actor = optional_actor(request)
     if actor is not None:
-        service.logout(actor.person_id)
-    response = json_data(None)
+        service.logout(actor.person_id, sid=actor.sid)
+    response = no_store(json_data(None))
     if use_cookie_transport(request):
         clear_auth_cookies(response)
     return response
+
+
+@router.post(
+    "/logout-all",
+    response_model=Envelope[None],
+    summary="Encerrar todos os aparelhos",
+    description="Revoga todas as sessões locais desta API.",
+)
+@limiter.limit("10/minute")
+def logout_all(request: Request, service: AuthService = Depends(get_auth_service)):
+    actor = get_actor(request)
+    service.logout_all(actor.person_id)
+    response = no_store(json_data(None))
+    if use_cookie_transport(request):
+        clear_auth_cookies(response)
+    return response
+
+
+@router.get(
+    "/sessions",
+    response_model=Envelope[list],
+    summary="Sessões ativas",
+)
+def sessions(request: Request, service: AuthService = Depends(get_auth_service)):
+    actor = get_actor(request)
+    return json_data(service.list_sessions(actor.person_id, actor.sid))
 
 
 @router.get(
@@ -136,8 +195,8 @@ def switch_tenant(
     service: AuthService = Depends(get_auth_service),
 ):
     actor = get_actor(request)
-    issued = service.switch_tenant(actor.person_id, body.tenant_id)
-    return respond_session(request, issued)
+    issued = service.switch_tenant(actor.person_id, body.tenant_id, sid=actor.sid)
+    return no_store(respond_session(request, issued))
 
 
 @router.post(
@@ -148,6 +207,7 @@ def switch_tenant(
 )
 @limiter.limit("10/minute")
 def forgot_password(request: Request, body: ForgotIn, service: AuthService = Depends(get_auth_service)):
+    check_account_limit("forgot", str(body.email))
     service.forgot(str(body.email))
     return json_data(MessageOut(message=FORGOT_MESSAGE).model_dump(mode="json"))
 
@@ -161,7 +221,7 @@ def forgot_password(request: Request, body: ForgotIn, service: AuthService = Dep
 @limiter.limit("10/minute")
 def reset_password(request: Request, body: ResetIn, service: AuthService = Depends(get_auth_service)):
     service.reset_password(body.token, body.new_password)
-    return json_data(None)
+    return no_store(json_data(None))
 
 
 @router.post(
@@ -178,7 +238,10 @@ def change_password(
 ):
     actor = get_actor(request)
     service.change_password(actor.person_id, body.current_password, body.new_password)
-    return json_data(None)
+    response = no_store(json_data(None))
+    if use_cookie_transport(request):
+        clear_auth_cookies(response)
+    return response
 
 
 @router.get(

@@ -1,5 +1,6 @@
 from app.models.membership import Membership
 from app.models.refresh_token import RefreshToken
+from app.models.session import Session
 from app.models.tenant import Tenant
 from app.models.workforce import (  # noqa: F401
     Audit,
@@ -33,4 +34,4 @@ from app.models.workforce import (  # noqa: F401
     Unit,
 )
 
-__all__ = ["Membership", "RefreshToken", "Tenant"]
+__all__ = ["Membership", "RefreshToken", "Session", "Tenant"]

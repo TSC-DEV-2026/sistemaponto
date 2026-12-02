@@ -8,6 +8,7 @@ class RefreshToken(Base):
 
     id = Column(BigInteger, primary_key=True, index=True, autoincrement=True)
     person_id = Column(BigInteger, nullable=False, index=True)
+    session_id = Column(String(64), nullable=True, index=True)
     token_hash = Column(String(64), unique=True, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False)
     revoked = Column(Boolean, nullable=False, default=False)

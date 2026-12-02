@@ -93,9 +93,10 @@ class FakeRefreshRepo:
     def __init__(self) -> None:
         self.rows: list[SimpleNamespace] = []
 
-    def save(self, *, person_id: int, token_hash: str, expires_at: datetime, auth_version: int):
+    def save(self, *, person_id: int, token_hash: str, expires_at: datetime, auth_version: int, session_id=None):
         row = SimpleNamespace(
             person_id=person_id,
+            session_id=session_id,
             token_hash=token_hash,
             expires_at=expires_at,
             revoked=False,
@@ -119,6 +120,64 @@ class FakeRefreshRepo:
             if row.person_id == person_id and not row.revoked:
                 row.revoked = True
                 row.revoked_at = now
+
+    def revoke_session(self, session_id: str) -> None:
+        now = utcnow()
+        for row in self.rows:
+            if row.session_id == session_id and not row.revoked:
+                row.revoked = True
+                row.revoked_at = now
+
+    def has_live(self, person_id: int, auth_version: int, session_id: str | None = None) -> bool:
+        now = utcnow()
+        for row in self.rows:
+            if row.person_id != person_id or row.auth_version != auth_version or row.revoked:
+                continue
+            if row.expires_at <= now:
+                continue
+            if session_id is not None and row.session_id != session_id:
+                continue
+            return True
+        return False
+
+
+class FakeSessionRepo:
+    def __init__(self) -> None:
+        self.rows: dict[str, SimpleNamespace] = {}
+
+    def create(self, *, sid, person_id, auth_version, client, label, dpop_jkt):
+        row = SimpleNamespace(
+            id=sid,
+            person_id=person_id,
+            auth_version_at_creation=auth_version,
+            created_at=utcnow(),
+            revoked_at=None,
+            dpop_jkt=dpop_jkt,
+            client=client,
+            label=label,
+        )
+        self.rows[sid] = row
+        return row
+
+    def get(self, sid: str):
+        return self.rows.get(sid)
+
+    def list_by_person(self, person_id: int):
+        return [row for row in self.rows.values() if row.person_id == person_id]
+
+    def revoke(self, row) -> None:
+        if row.revoked_at is None:
+            row.revoked_at = utcnow()
+
+    def revoke_all(self, person_id: int) -> None:
+        now = utcnow()
+        for row in self.rows.values():
+            if row.person_id == person_id and row.revoked_at is None:
+                row.revoked_at = now
+
+    def is_active(self, sid: str) -> bool:
+        row = self.get(sid)
+        return row is not None and row.revoked_at is None
 
 
 class FakeAuthenticator:

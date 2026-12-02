@@ -48,6 +48,8 @@ def get_auth_service(
     db: Session = Depends(get_db),
     authenticator: AuthenticatorClient = Depends(get_authenticator),
 ) -> AuthService:
+    from app.repositories.session_repository import SessionRepository
+
     tenants = TenantRepository(db)
     return AuthService(
         tenants,
@@ -55,4 +57,5 @@ def get_auth_service(
         RefreshTokenRepository(db),
         authenticator,
         TenantService(tenants),
+        SessionRepository(db),
     )
