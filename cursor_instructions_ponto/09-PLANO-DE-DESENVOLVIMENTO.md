@@ -425,3 +425,54 @@ Ficam de fora deste ponto, a menos que haja plano próprio e teste no Sistemapon
 ### Entrega
 
 Quem já estiver logado pode precisar entrar de novo em cada fase que trocar cookie, algoritmo ou formato de sessão. O APK do `mobile` só leva DPoP (e `sid`, se couber) depois de build novo. Nada deste ponto exige Redis.
+
+## Ponto 25 — Segurança do que ainda importa (XSS, autorização, fechamento da sessão)
+
+O Ponto 24 elevou a sessão (EdDSA, `sid`, DPoP no `mobile`, CSRF rotativo, rate limit por conta, logs de abuso). O alvo deste ponto não é “parecer 9” com MFA, DPoP em toda request ou teto absoluto de sessão. O alvo é chegar perto de **8/10** no conjunto, fechando o que ainda é ataque comum e residual de alto impacto.
+
+Contexto após o 24: injection (ORM + Pydantic) já está em boa faixa (~8). Sessão/auth também. O residual mais relevante no **site** é XSS: React + `script-src 'self'` e ausência de `dangerouslySetInnerHTML` já tornam XSS clássico difícil, mas **se** um sink existir, o cookie HttpOnly ainda permite agir como o usuário. Autorização/IDOR (objeto de outro tenant) não foi coberto pelo 24 e continua sendo o clássico depois de auth “bonita”.
+
+Ficam **de fora** deste ponto (a menos que o produto peça depois): MFA, DPoP em toda chamada da API, Redis para rate limit, alerta externo obrigatório, teto absoluto que force novo login só pelo calendário, COEP/`require-corp`, CSP com nonce/`strict-dynamic` se quebrar o Vite+Tailwind sem plano de teste.
+
+Ordem de valor:
+
+### 1. XSS — reduzir probabilidade e impacto
+
+- Auditar sinks no site (Auther e Sistemaponto): URLs de usuário em `href`/`src`, `target=_blank` sem `noopener`, HTML rico, nomes/labels/paths vindos da API, qualquer bridge para HTML cru.
+- Apertar CSP sem quebrar o app: manter `script-src 'self'`; reduzir ou eliminar `style-src 'unsafe-inline'` quando o build permitir; não afrouxar `object-src`, `base-uri`, `frame-ancestors`.
+- Uploads e R2: conteúdo do usuário não pode executar no origin do app (tipo/disposition/CORS do bucket alinhados ao uso atual de foto e atestado).
+
+Critério de fechamento: checklist de sinks revisada; CSP de produção documentada; regressão visual básica do site ok.
+
+### 2. Autorização / IDOR por tenant
+
+- Revisar rotas de leitura e escrita sensíveis (funcionário, marcação, fechamento, arquivo, embedding, QR, membership): o `id` pedido pertence ao `tenant_id` da sessão (e à pessoa, quando for “meu” recurso).
+- Preferir filtro no repositório/serviço, não só “404 genérico” depois de carregar o objeto de outro tenant na memória sem checagem.
+- Testes mínimos: ator do tenant A não lê/altera recurso do tenant B nos fluxos críticos já existentes.
+
+Critério de fechamento: lista curta de rotas críticas coberta; pelo menos um teste (ou roteiro) de IDOR negativo por área sensível.
+
+### 3. Fechar a janela HS256
+
+- Depois que access/refresh EdDSA estiverem em produção o tempo suficiente (na ordem de ~30 dias de refresh, ou confirmação de que não há cliente legado HS256): `JWT_ACCEPT_HS256=false` em Auther e Sistemaponto.
+- Deploy só com as PEMs Ed25519 já no `.env` (já exigidas em produção). Não reabrir HS256 “por comodidade”.
+
+Critério de fechamento: flag desligada nos dois `.env` de produção; login web e app com token EdDSA ok.
+
+### 4. Clientes alinhados à sessão nova
+
+- APK do `mobile` (funcionário) com DPoP + fluxo Sair / Sair de todos, gerado e distribuído.
+- Decidir o `mobile2` (rep): ou ganha o mesmo DPoP se emitir sessão de pessoa com `X-Client: mobile`, ou a API deixa explícito o contrato desse cliente para não exigir DPoP à toa. Cliente antigo quebrado anula o ganho do 24.
+
+Critério de fechamento: app do funcionário autentica em produção com o APK novo; `mobile2` com decisão documentada e comportamento coerente.
+
+### 5. Ops de abuso (só se sobrar ciclo)
+
+- Encaminhar `event=auth_abuse_alert` (CRITICAL) para o canal que a operação já usar, se houver.
+- Rate limit distribuído só quando houver mais de uma réplica da API.
+
+Não bloqueia o fechamento do ponto se 1–4 estiverem feitos.
+
+### Entrega
+
+Auther e Sistemaponto quando a mudança for CSP, sink ou HS256. Rotas de negócio e IDOR são sobretudo Sistemaponto (e Auther nas rotas admin/pessoas, se couber). `promptmds` atualiza só o que virar regra permanente (CSP, HS256 off, contrato mobile). Nada deste ponto exige Redis. MFA e “sair obrigatório por tempo absoluto” continuam fora de escopo.
