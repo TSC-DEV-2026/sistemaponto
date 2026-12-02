@@ -16,9 +16,11 @@ class RefreshTokenRepository:
         token_hash: str,
         expires_at: datetime,
         auth_version: int,
+        session_id: str | None = None,
     ) -> RefreshToken:
         row = RefreshToken(
             person_id=person_id,
+            session_id=session_id,
             token_hash=token_hash,
             expires_at=expires_at,
             revoked=False,
@@ -51,19 +53,30 @@ class RefreshTokenRepository:
             self.db.add(row)
         self.db.flush()
 
-    def has_live(self, person_id: int, auth_version: int) -> bool:
+    def has_live(self, person_id: int, auth_version: int, session_id: str | None = None) -> bool:
         now = datetime.now(timezone.utc)
-        row = (
-            self.db.query(RefreshToken.id)
-            .filter(
-                RefreshToken.person_id == person_id,
-                RefreshToken.auth_version == auth_version,
-                RefreshToken.revoked.is_(False),
-                RefreshToken.expires_at > now,
-            )
-            .first()
+        query = self.db.query(RefreshToken.id).filter(
+            RefreshToken.person_id == person_id,
+            RefreshToken.auth_version == auth_version,
+            RefreshToken.revoked.is_(False),
+            RefreshToken.expires_at > now,
         )
-        return row is not None
+        if session_id is not None:
+            query = query.filter(RefreshToken.session_id == session_id)
+        return query.first() is not None
+
+    def revoke_session(self, session_id: str) -> None:
+        now = datetime.now(timezone.utc)
+        rows = (
+            self.db.query(RefreshToken)
+            .filter(RefreshToken.session_id == session_id, RefreshToken.revoked.is_(False))
+            .all()
+        )
+        for row in rows:
+            row.revoked = True
+            row.revoked_at = now
+            self.db.add(row)
+        self.db.flush()
 
     def commit(self) -> None:
         self.db.commit()

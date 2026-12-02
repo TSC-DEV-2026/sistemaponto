@@ -13,21 +13,29 @@ class AuthService {
     required String companyName,
     required String password,
   }) async {
-    final data = await _client.post('/api/v1/auth/register', {
-      'full_name': fullName,
-      'cpf': cpf,
-      'email': email,
-      'company_name': companyName,
-      'password': password,
-    });
+    final data = await _client.post(
+      '/api/v1/auth/register',
+      {
+        'full_name': fullName,
+        'cpf': cpf,
+        'email': email,
+        'company_name': companyName,
+        'password': password,
+      },
+      withDpop: true,
+    );
     return IssuedSession.fromJson(data);
   }
 
   Future<IssuedSession> login(String cpf, String password) async {
-    final data = await _client.post('/api/v1/auth/login', {
-      'cpf': cpf,
-      'password': password,
-    });
+    final data = await _client.post(
+      '/api/v1/auth/login',
+      {
+        'cpf': cpf,
+        'password': password,
+      },
+      withDpop: true,
+    );
     return IssuedSession.fromJson(data);
   }
 
@@ -42,6 +50,8 @@ class AuthService {
   }
 
   Future<void> logout() => _client.post('/api/v1/auth/logout', {});
+
+  Future<void> logoutAll() => _client.post('/api/v1/auth/logout-all', {});
 
   Future<String> forgotPassword(String email) async {
     final data = await _client.post('/api/v1/auth/forgot-password', {'email': email});

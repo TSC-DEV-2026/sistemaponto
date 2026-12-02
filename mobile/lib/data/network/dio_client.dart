@@ -2,10 +2,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import '../../core/errors/api_exception.dart';
+import 'dpop_store.dart';
 import 'token_store.dart';
 
 class ApiClient {
-  ApiClient(this.store) {
+  ApiClient(this.store, {DpopStore? dpop}) : dpop = dpop ?? DpopStore() {
     final base = dotenv.env['API_URL'] ?? '';
     dio = Dio(
       BaseOptions(
@@ -62,9 +63,17 @@ class ApiClient {
   }
 
   final TokenStore store;
+  final DpopStore dpop;
   late final Dio dio;
   void Function()? onSessionLost;
   Future<void>? _refreshing;
+
+  Future<Map<String, String>> _dpopHeaders(String method, String path) async {
+    final base = dio.options.baseUrl.replaceAll(RegExp(r'/$'), '');
+    final url = '$base$path';
+    final proof = await dpop.proof(method: method, url: url);
+    return {'X-Client': 'mobile', 'DPoP': proof};
+  }
 
   Future<void> _refreshOnce() {
     final current = _refreshing;
@@ -93,10 +102,11 @@ class ApiClient {
         receiveTimeout: dio.options.receiveTimeout,
       ),
     );
+    final headers = await _dpopHeaders('POST', '/api/v1/auth/refresh');
     final response = await fresh.post<Map<String, dynamic>>(
       '/api/v1/auth/refresh',
       data: {'refresh_token': refresh},
-      options: Options(headers: {'X-Client': 'mobile'}),
+      options: Options(headers: headers),
     );
     final payload = response.data?['data'];
     if (payload is! Map) {
@@ -114,8 +124,11 @@ class ApiClient {
     return _send(() => dio.get<dynamic>(path, queryParameters: query));
   }
 
-  Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body) {
-    return _send(() => dio.post<dynamic>(path, data: body));
+  Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body, {bool withDpop = false}) {
+    return _send(() async {
+      final options = withDpop ? Options(headers: await _dpopHeaders('POST', path)) : null;
+      return dio.post<dynamic>(path, data: body, options: options);
+    });
   }
 
   Future<Map<String, dynamic>> postFile(String path, String filename, List<int> bytes, String contentType) {

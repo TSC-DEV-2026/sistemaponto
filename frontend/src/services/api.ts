@@ -10,6 +10,7 @@ type RequestConfig = InternalAxiosRequestConfig & {
   skipAuthRefresh?: boolean
   silent?: boolean
   _retried?: boolean
+  _releaseCsrf?: () => void
 }
 
 function csrfCookieName(): string {
@@ -21,16 +22,40 @@ function readCookie(name: string): string | null {
   return match ? decodeURIComponent(match[1]) : null
 }
 
+let latestCsrf: string | null = null
+let csrfGate: Promise<void> = Promise.resolve()
+
+function rememberCsrf(value: string | null | undefined) {
+  if (typeof value === "string" && value) {
+    latestCsrf = value
+  }
+}
+
+function currentCsrf(): string | null {
+  return latestCsrf || readCookie(csrfCookieName())
+}
+
+function isMutation(method: string): boolean {
+  return method === "post" || method === "put" || method === "delete" || method === "patch"
+}
+
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api/v1",
   withCredentials: true,
 })
 
-api.interceptors.request.use((config: RequestConfig) => {
+api.interceptors.request.use(async (config: RequestConfig) => {
   config.headers.set("X-Client", "web")
   const method = (config.method || "get").toLowerCase()
-  if (method === "post" || method === "put" || method === "delete") {
-    const csrf = readCookie(csrfCookieName())
+  if (isMutation(method)) {
+    const previous = csrfGate
+    let release = () => undefined
+    csrfGate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    config._releaseCsrf = release
+    await previous
+    const csrf = currentCsrf()
     if (csrf) {
       config.headers.set("X-CSRF-Token", csrf)
     }
@@ -48,6 +73,7 @@ function actionSuccessMessage(method: string, url: string): string | null {
   if (url.includes("/auth/refresh") || url.includes("/auth/switch-tenant")) return null
   if (url.includes("/auth/login")) return "Entrada realizada."
   if (url.includes("/auth/register")) return "Conta criada."
+  if (url.includes("/auth/logout-all")) return "Sessões encerradas em todos os aparelhos."
   if (url.includes("/auth/logout")) return "Sessão encerrada."
   if (url.includes("/auth/forgot-password")) return "Enviamos as instruções para o e-mail."
   if (url.includes("/auth/reset-password")) return "Senha redefinida."
@@ -81,6 +107,8 @@ function reportActionError(error: AxiosError) {
 api.interceptors.response.use(
   (response) => {
     const config = response.config as RequestConfig
+    rememberCsrf(response.headers["x-csrf-token-new"])
+    config._releaseCsrf?.()
     const method = (config.method || "get").toLowerCase()
     const url = config.url || ""
     if (config.silent) return response
@@ -92,6 +120,7 @@ api.interceptors.response.use(
   },
   async (error: AxiosError) => {
     const config = error.config as RequestConfig | undefined
+    config?._releaseCsrf?.()
     const url = config?.url || ""
     const skip =
       !config ||
@@ -108,7 +137,9 @@ api.interceptors.response.use(
         if (!refreshPromise) {
           refreshPromise = api
             .post("/auth/refresh", {}, { skipAuthRefresh: true })
-            .then(() => undefined)
+            .then((response) => {
+              rememberCsrf(response.headers["x-csrf-token-new"])
+            })
             .finally(() => {
               refreshPromise = null
             })
@@ -128,11 +159,12 @@ api.interceptors.response.use(
 )
 
 export async function ensureCsrf(): Promise<void> {
-  if (readCookie(csrfCookieName())) {
+  if (currentCsrf()) {
     return
   }
   try {
-    await api.get("/auth/me", { skipAuthRefresh: true })
+    const response = await api.get("/auth/me", { skipAuthRefresh: true })
+    rememberCsrf(response.headers["x-csrf-token-new"])
   } catch {
     // O GET grava o cookie de CSRF mesmo quando a sessão não existe.
   }

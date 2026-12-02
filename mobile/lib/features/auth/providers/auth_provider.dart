@@ -115,6 +115,17 @@ class AuthNotifier extends Notifier<AuthState> {
     state = const AuthState(ready: true);
   }
 
+  Future<void> logoutAll() async {
+    try {
+      await _service.logoutAll();
+    } catch (_) {
+      // A tela encerra a sessão mesmo se a API não responder.
+    }
+    await ref.read(apiClientProvider).dpop.clear();
+    await _store.clear();
+    state = const AuthState(ready: true);
+  }
+
   Future<void> sessionLost() async {
     await _store.clear();
     state = const AuthState(ready: true);

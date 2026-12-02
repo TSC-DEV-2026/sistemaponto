@@ -7,7 +7,7 @@ from app.core.security import decode_access_token, hash_secret, utcnow
 from app.schemas.auth import AccountUpdate, RegisterCreate
 from app.services.auth_service import AuthService
 from app.services.tenant_service import TenantService
-from tests.fakes import FakeAuthenticator, FakeMembershipRepo, FakeRefreshRepo, FakeTenantRepo
+from tests.fakes import FakeAuthenticator, FakeMembershipRepo, FakeRefreshRepo, FakeSessionRepo, FakeTenantRepo
 
 
 def build():
@@ -15,7 +15,15 @@ def build():
     memberships = FakeMembershipRepo()
     refreshes = FakeRefreshRepo()
     authenticator = FakeAuthenticator()
-    service = AuthService(tenants, memberships, refreshes, authenticator, TenantService(tenants))
+    sessions = FakeSessionRepo()
+    service = AuthService(
+        tenants,
+        memberships,
+        refreshes,
+        authenticator,
+        TenantService(tenants),
+        sessions,
+    )
     return service, tenants, memberships, refreshes, authenticator
 
 
@@ -192,3 +200,21 @@ def test_refresh_com_auth_version_diferente_revoga():
     except AppError as exc:
         assert exc.status_code == 401
     assert refreshes.rows[0].revoked is True
+
+
+def test_login_grava_sid_e_logout_revoga_so_a_sessao():
+    service, tenants, memberships, refreshes, authenticator = build()
+    person = authenticator.add(cpf="12345678900", email="ana@x.com", full_name="Ana", password="senha1234")
+    tenant = tenants.create(name="Oficina", slug="oficina", document=None)
+    memberships.create(person_id=person.person_id, tenant_id=tenant.id, role="admin")
+    first = service.login("12345678900", "senha1234")
+    second = service.login("12345678900", "senha1234")
+    assert first.sid != second.sid
+    assert decode_access_token(first.access_token)["sid"] == first.sid
+    service.logout(person.person_id, sid=first.sid)
+    with pytest.raises(AppError) as caught:
+        service.refresh(first.refresh_token)
+    assert caught.value.status_code == 401
+    renewed = service.refresh(second.refresh_token)
+    assert renewed.sid == second.sid
+    assert any(not row.revoked for row in refreshes.rows)

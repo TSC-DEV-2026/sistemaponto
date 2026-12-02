@@ -62,6 +62,10 @@ export function logout(): Promise<null> {
   return ensureCsrf().then(() => request(() => api.post<ApiResponse<null>>("/auth/logout")))
 }
 
+export function logoutAll(): Promise<null> {
+  return ensureCsrf().then(() => request(() => api.post<ApiResponse<null>>("/auth/logout-all")))
+}
+
 export function switchTenant(tenantId: number): Promise<SessionUser> {
   return ensureCsrf().then(() =>
     request(() => api.post<ApiResponse<SessionUser>>("/auth/switch-tenant", { tenant_id: tenantId })),

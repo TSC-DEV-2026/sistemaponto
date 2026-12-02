@@ -2,9 +2,11 @@
 
 import time
 
+from app.core.auth_events import log_sid_rejected
 from app.core.exceptions import AppError
 from app.db.session import SessionLocal
 from app.repositories.refresh_token_repository import RefreshTokenRepository
+from app.repositories.session_repository import SessionRepository
 from app.services.authenticator_client import AuthenticatorClient
 
 _TTL = 60.0
@@ -39,16 +41,21 @@ def expected_auth_version(person_id: int) -> int:
     return person.auth_version
 
 
-def assert_access_current(person_id: int, token_version: int) -> None:
+def assert_access_current(person_id: int, token_version: int, *, sid: str | None = None) -> None:
     expected = expected_auth_version(person_id)
     db = SessionLocal()
     try:
-        repo = RefreshTokenRepository(db)
+        refreshes = RefreshTokenRepository(db)
+        sessions = SessionRepository(db)
+        if sid and not sessions.is_active(sid):
+            log_sid_rejected(person_id=person_id, sid=sid)
+            raise AppError(401, "Não autenticado")
         if expected != token_version:
-            repo.revoke_all(person_id)
+            refreshes.revoke_all(person_id)
+            sessions.revoke_all(person_id)
             db.commit()
             raise AppError(401, "Não autenticado")
-        if not repo.has_live(person_id, token_version):
+        if not refreshes.has_live(person_id, token_version, session_id=sid):
             raise AppError(401, "Não autenticado")
     except AppError:
         raise

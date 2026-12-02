@@ -1,12 +1,12 @@
 from dataclasses import dataclass
 
 from fastapi import Depends, Request
-from jose import JWTError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.database import get_db
+from app.core.auth_events import log_sid_rejected
 from app.core.exceptions import AppError
-from app.core.security import access_cookie, decode_access_token, read_tenant_id
+from app.core.security import JWTError, access_cookie, decode_access_token, read_tenant_id
 from app.core.session_guard import assert_access_current
 from app.repositories.membership_repository import MembershipRepository
 
@@ -16,6 +16,7 @@ class Actor:
     person_id: int
     auth_version: int
     tenant_id: int | None
+    sid: str | None = None
     role: str | None = None
 
 
@@ -36,10 +37,12 @@ def get_actor(request: Request) -> Actor:
         person_id = int(payload["sub"])
         token_version = int(payload["auth_version"])
         tenant_id = read_tenant_id(payload)
+        sid = str(payload["sid"]) if payload.get("sid") else None
     except (JWTError, KeyError, TypeError, ValueError):
         raise AppError(401, "Não autenticado") from None
-    assert_access_current(person_id, token_version)
-    return Actor(person_id=person_id, auth_version=token_version, tenant_id=tenant_id)
+    assert_access_current(person_id, token_version, sid=sid)
+    request.state.sid = sid
+    return Actor(person_id=person_id, auth_version=token_version, tenant_id=tenant_id, sid=sid)
 
 
 def optional_actor(request: Request) -> Actor | None:
