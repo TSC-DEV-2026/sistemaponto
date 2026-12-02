@@ -299,6 +299,7 @@ export function RecordList<T extends Row>({
   viewTo,
   editTo,
   nameOf,
+  codeOf,
   detailOf,
   empty,
   extra = null,
@@ -317,6 +318,7 @@ export function RecordList<T extends Row>({
   viewTo: (id: number) => string
   editTo: (id: number) => string
   nameOf: (item: T) => string
+  codeOf?: (item: T) => string | null | undefined
   detailOf?: (item: T) => string
   empty: string
   extra?: ReactNode
@@ -390,10 +392,15 @@ export function RecordList<T extends Row>({
       if (key === "admission") return person.admission_date || ""
       return person.full_name
     }
+    if (key === "codigo") return (codeOf?.(item) || "").trim()
     return nameOf(item)
   }
 
-  const rows = !people || !sort ? list.items : [...list.items].sort((left, right) => sortText(left, sort.key).localeCompare(sortText(right, sort.key), "pt-BR") * (sort.dir === "asc" ? 1 : -1))
+  const catalogWithCode = Boolean(codeOf)
+  const rows =
+    (!people && !organization) || !sort
+      ? list.items
+      : [...list.items].sort((left, right) => sortText(left, sort.key).localeCompare(sortText(right, sort.key), "pt-BR") * (sort.dir === "asc" ? 1 : -1))
 
   function sortButton(key: string, label: string) {
     const active = sort?.key === key
@@ -407,6 +414,7 @@ export function RecordList<T extends Row>({
 
   if (organization) {
     const MarkIcon = Mark ?? conceptIcon.unit
+    const emptyCode = <span className="text-ui-slate-soft">—</span>
     return (
       <div className="w-full min-w-0 space-y-4">
         <section className={moduleCardClass}>
@@ -422,7 +430,7 @@ export function RecordList<T extends Row>({
           <div className={cn("mt-4 grid w-full grid-cols-1 items-end gap-3", selects.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_auto_auto]" : "lg:grid-cols-[minmax(0,1fr)_auto]")}>
             <div className="min-w-0 space-y-2">
               <Label className={moduleLabelClass} htmlFor={`search-${path}`}>
-                Nome
+                {catalogWithCode ? "Nome ou cód. ref." : "Nome"}
               </Label>
               <div className="relative min-w-0 w-full">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ui-slate-soft" strokeWidth={1.75} aria-hidden />
@@ -480,54 +488,82 @@ export function RecordList<T extends Row>({
               <p className="mt-1 text-sm text-brand-quiet">A consulta não encontrou registros.</p>
             </div>
           ) : (
-            <ul className="mt-4 space-y-2">
-              {rows.map((item) => (
-                <li key={item.id} className="group/card flex min-h-16 min-w-0 flex-col gap-1.5 rounded-xl border border-ui-line bg-white px-4 py-3 shadow-[0_4px_12px_rgb(var(--ui-shadow)/0.035),0_8px_20px_rgb(var(--ui-shadow)/0.035)] [transition:transform_220ms_cubic-bezier(0.22,1,0.36,1),border-color_220ms_ease,box-shadow_220ms_ease] hover:border-ui-slate-faint hover:shadow-[0_8px_20px_rgb(var(--ui-shadow)/0.075),0_16px_32px_rgb(var(--ui-shadow)/0.055)] motion-safe:hover:-translate-y-0.5 sm:flex-row sm:items-center motion-reduce:transition-none motion-reduce:hover:translate-y-0">
-                  <Link to={viewTo(item.id)} aria-label={`Visualizar ${nameOf(item)}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cta/40">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-emerald-50 text-brand-cta" aria-hidden>
-                      <MarkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-brand-ink">{nameOf(item)}</span>
-                      {detailOf?.(item) ? <span className="mt-[3px] block truncate text-sm text-brand-quiet">{detailOf(item)}</span> : null}
-                    </span>
-                    <ActionTip label="Visualizar">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-ui-line bg-white text-ui-slate [transition:background-color_180ms_ease,color_180ms_ease,border-color_180ms_ease,box-shadow_180ms_ease,transform_180ms_ease] group-hover/card:border-ui-line-chip hover:!border-brand-cta/25 hover:!bg-brand-cta/8 hover:!text-brand-cta hover:!shadow-[0_4px_12px_rgb(var(--brand-cta)/0.10)] motion-safe:hover:!-translate-y-px motion-reduce:transition-none motion-reduce:hover:!translate-y-0">
-                        <Eye className="h-4 w-4" strokeWidth={1.75} />
-                      </span>
-                    </ActionTip>
-                  </Link>
-                  {pending === item.id ? (
-                    <div className="flex flex-wrap items-center gap-2 text-sm text-ui-ink">
-                      <span>Excluir {nameOf(item)}?</span>
-                      <Button type="button" className={moduleDangerClass} onClick={() => onDelete(item.id)}>
-                        <Trash2 className="h-4 w-4" />
-                        Excluir
-                      </Button>
-                      <Button type="button" variant="outline" className={moduleQuietClass} onClick={() => setPending(null)}>
-                        <X className="h-4 w-4" />
-                        Cancelar
-                      </Button>
-                    </div>
-                  ) : canEdit ? (
-                    <div className="flex shrink-0 gap-1.5">
-                      <ActionTip label="Editar">
-                        <Button asChild variant="outline" className={moduleIconClass}>
-                          <Link to={editTo(item.id)} aria-label={`Editar ${nameOf(item)}`}>
-                            <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                          </Link>
-                        </Button>
-                      </ActionTip>
-                      <ActionTip label="Excluir">
-                        <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir ${nameOf(item)}`} onClick={() => setPending(item.id)}>
-                          <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-                        </Button>
-                      </ActionTip>
-                    </div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[520px] border-collapse">
+                <thead>
+                  <tr className="border-b border-ui-wash">
+                    {catalogWithCode ? <th className="w-[8.5rem] px-4 py-3 text-left font-semibold">{sortButton("codigo", "Cód. Ref.")}</th> : null}
+                    <th className="px-4 py-3 text-left font-semibold">{sortButton("name", "Nome")}</th>
+                    <th className="w-px whitespace-nowrap px-4 py-3 text-center align-middle text-sm font-semibold text-ui-slate">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((item) => {
+                    const code = (codeOf?.(item) || "").trim()
+                    const detail = detailOf?.(item)
+                    return (
+                      <tr key={item.id} className="border-b border-ui-wash transition-colors duration-200 last:border-b-0 hover:bg-brand-soft-alt motion-reduce:transition-none">
+                        {catalogWithCode ? (
+                          <td className="px-4 py-3 align-middle text-sm font-medium text-ui-slate-deep">{code || emptyCode}</td>
+                        ) : null}
+                        <td className="px-4 py-3 align-middle">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-tint text-brand-cta" aria-hidden>
+                              <MarkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block truncate font-semibold leading-5 text-ui-ink">{nameOf(item)}</span>
+                              {detail ? <span className="mt-0.5 block truncate text-sm leading-5 text-ui-slate">{detail}</span> : null}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="w-px whitespace-nowrap px-4 py-3 text-center align-middle">
+                          {pending === item.id ? (
+                            <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                              <span className="text-sm text-ui-ink">Excluir {nameOf(item)}?</span>
+                              <Button type="button" className={moduleDangerClass} onClick={() => onDelete(item.id)}>
+                                <Trash2 className="h-4 w-4" />
+                                Excluir
+                              </Button>
+                              <Button type="button" variant="outline" className={moduleQuietClass} onClick={() => setPending(null)}>
+                                <X className="h-4 w-4" />
+                                Cancelar
+                              </Button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex justify-center gap-1.5">
+                              <ActionTip label="Visualizar">
+                                <Button asChild variant="outline" className={moduleIconClass}>
+                                  <Link to={viewTo(item.id)} aria-label={`Visualizar ${nameOf(item)}`}>
+                                    <Eye className="h-4 w-4" strokeWidth={1.75} />
+                                  </Link>
+                                </Button>
+                              </ActionTip>
+                              {canEdit ? (
+                                <ActionTip label="Editar">
+                                  <Button asChild variant="outline" className={moduleIconClass}>
+                                    <Link to={editTo(item.id)} aria-label={`Editar ${nameOf(item)}`}>
+                                      <Pencil className="h-4 w-4" strokeWidth={1.75} />
+                                    </Link>
+                                  </Button>
+                                </ActionTip>
+                              ) : null}
+                              {canEdit ? (
+                                <ActionTip label="Excluir">
+                                  <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir ${nameOf(item)}`} onClick={() => setPending(item.id)}>
+                                    <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                                  </Button>
+                                </ActionTip>
+                              ) : null}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
           {rows.length > 0 || list.total > 0 ? (
             <div className="mt-4 border-t border-ui-wash pt-4">
@@ -591,6 +627,7 @@ export function RecordList<T extends Row>({
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse">
             <colgroup>
+              {catalogWithCode && path !== "/employees" ? <col className="w-[8.5rem]" /> : null}
               <col />
               {path === "/employees" ? (
                 <>
@@ -603,6 +640,9 @@ export function RecordList<T extends Row>({
             </colgroup>
             <thead>
               <tr className="border-b border-ui-wash">
+                {catalogWithCode && path !== "/employees" ? (
+                  <th className="px-4 py-3 text-left font-semibold">{sortButton("codigo", "Cód. Ref.")}</th>
+                ) : null}
                 <th className="px-4 py-3 text-left font-semibold">{sortButton("name", "Nome")}</th>
                 {path === "/employees" ? (
                   <>
@@ -617,6 +657,7 @@ export function RecordList<T extends Row>({
             <tbody>
               {rows.map((item) => {
                 const person = asEmployee(item)
+                const code = (codeOf?.(item) || "").trim()
                 const actions =
                   pending === item.id ? (
                     <div className="inline-flex flex-wrap items-center justify-end gap-2">
@@ -659,6 +700,9 @@ export function RecordList<T extends Row>({
                   )
                 return (
                   <tr key={item.id} className="border-b border-ui-wash transition-colors duration-200 last:border-b-0 hover:bg-brand-soft-alt motion-reduce:transition-none">
+                    {catalogWithCode && !person ? (
+                      <td className="px-4 py-3 align-middle text-sm font-medium text-ui-slate-deep">{code || <span className="text-ui-slate-soft">—</span>}</td>
+                    ) : null}
                     <td className="px-4 py-3 align-middle">
                       <div className="flex min-w-0 items-center gap-3">
                         {person ? (
@@ -693,7 +737,7 @@ export function RecordList<T extends Row>({
               })}
               {rows.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-10 text-center text-sm text-ui-slate" colSpan={path === "/employees" ? 5 : 2}>
+                  <td className="px-4 py-10 text-center text-sm text-ui-slate" colSpan={path === "/employees" ? 5 : catalogWithCode ? 3 : 2}>
                     {list.loading ? <span className="inline-flex w-full justify-center"><Spinner /></span> : empty}
                   </td>
                 </tr>
@@ -928,6 +972,7 @@ export function CatalogList({ catalog, presentation }: { catalog: string; presen
       : []),
     ...(entry.kind ? [{ key: "active", label: "Situação", options: [{ value: "true", label: "Ativo" }, { value: "false", label: "Inativo" }], valueType: "boolean" as const }] : []),
   ]
+  const hasCodigo = entry.fields.some((field) => field.name === "codigo_referencia")
   return (
     <RecordList<NamedRecord>
       path={entry.path}
@@ -941,13 +986,11 @@ export function CatalogList({ catalog, presentation }: { catalog: string; presen
       viewTo={(id) => `${entry.path}/${id}`}
       editTo={(id) => `${entry.path}/${id}/edit`}
       nameOf={(item) => item.name}
+      codeOf={hasCodigo ? (item) => item.codigo_referencia : undefined}
       detailOf={(item) => {
         const journey = journeyDetail(item)
-        if (journey) {
-          return item.codigo_referencia ? `${journey} · Cód. ${item.codigo_referencia}` : journey
-        }
+        if (journey) return journey
         const parts = [
-          item.codigo_referencia ? `Cód. ${item.codigo_referencia}` : "",
           item.union_name ? [normKindLabel[item.kind || ""] || "", item.union_name].filter((part) => part).join(" · ") : "",
           catalog === "reasons" && item.kind ? reasonUseLabel[item.kind] || item.kind : "",
           typeof item.active === "boolean" ? (item.active ? "Ativo" : "Inativo") : "",
@@ -959,7 +1002,7 @@ export function CatalogList({ catalog, presentation }: { catalog: string; presen
       presentation={presentation}
       searchTitle={organizationCopy[catalog]?.title}
       searchLead={organizationCopy[catalog]?.lead}
-      searchPlaceholder={presentation === "organization" ? "Buscar por nome ou cód. ref...." : "Pesquisar"}
+      searchPlaceholder={hasCodigo ? "Buscar por nome ou cód. ref...." : "Pesquisar"}
       mark={organizationCopy[catalog]?.mark ?? (catalog === "categories" ? conceptIcon.category : catalog === "jobs" ? conceptIcon.job : catalog === "journeys" ? conceptIcon.journey : undefined)}
     />
   )
@@ -967,14 +1010,28 @@ export function CatalogList({ catalog, presentation }: { catalog: string; presen
 
 function CategoryValues({ classificationId, canEdit }: { classificationId: number; canEdit: boolean }) {
   const [query, setQuery] = useState("")
-  const [sort, setSort] = useState<{ dir: "asc" | "desc" } | null>(null)
+  const [sort, setSortState] = useState<{ key: "codigo" | "name"; dir: "asc" | "desc" } | null>(null)
   const [pending, setPending] = useState<number | null>(null)
   const list = usePagedList<NamedRecord>("/category-values", {
     category_id: classificationId,
     ...(query.trim() ? { q: query.trim() } : {}),
   })
 
-  const rows = !sort ? list.items : [...list.items].sort((left, right) => left.name.localeCompare(right.name, "pt-BR") * (sort.dir === "asc" ? 1 : -1))
+  const rows = !sort
+    ? list.items
+    : [...list.items].sort((left, right) => {
+        const leftText = sort.key === "codigo" ? left.codigo_referencia || "" : left.name
+        const rightText = sort.key === "codigo" ? right.codigo_referencia || "" : right.name
+        return leftText.localeCompare(rightText, "pt-BR") * (sort.dir === "asc" ? 1 : -1)
+      })
+
+  function toggleValueSort(key: "codigo" | "name") {
+    setSortState((current) => {
+      if (current?.key !== key) return { key, dir: "asc" }
+      if (current.dir === "asc") return { key, dir: "desc" }
+      return null
+    })
+  }
 
   async function remove(item: NamedRecord) {
     try {
@@ -989,17 +1046,23 @@ function CategoryValues({ classificationId, canEdit }: { classificationId: numbe
   return (
     <div className="space-y-4">
       <section className={moduleCardClass}>
-        <PeopleSearch id="classification-values-search" value={query} placeholder="Pesquisar" onChange={setQuery} onSearch={list.reload} />
+        <PeopleSearch id="classification-values-search" value={query} placeholder="Buscar por nome ou cód. ref...." onChange={setQuery} onSearch={list.reload} />
       </section>
       <div className="overflow-hidden rounded-[14px] border border-ui-line bg-white shadow-[0_8px_24px_rgb(var(--ui-shadow)/0.04)]">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <thead>
               <tr className="border-b border-ui-wash">
+                <th className="w-[8.5rem] px-4 py-3 text-left font-semibold">
+                  <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ui-slate transition-colors duration-200 hover:text-ui-slate-deep" onClick={() => toggleValueSort("codigo")}>
+                    Cód. Ref.
+                    <SortArrows active={sort?.key === "codigo"} dir={sort?.dir ?? "asc"} />
+                  </button>
+                </th>
                 <th className="px-4 py-3 text-left font-semibold">
-                  <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ui-slate transition-colors duration-200 hover:text-ui-slate-deep" onClick={() => setSort((current) => (!current ? { dir: "asc" } : current.dir === "asc" ? { dir: "desc" } : null))}>
+                  <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ui-slate transition-colors duration-200 hover:text-ui-slate-deep" onClick={() => toggleValueSort("name")}>
                     Nome
-                    <SortArrows active={Boolean(sort)} dir={sort?.dir ?? "asc"} />
+                    <SortArrows active={sort?.key === "name"} dir={sort?.dir ?? "asc"} />
                   </button>
                 </th>
                 <th className="w-px whitespace-nowrap px-4 py-3 text-center align-middle text-sm font-semibold text-ui-slate">Ações</th>
@@ -1008,17 +1071,15 @@ function CategoryValues({ classificationId, canEdit }: { classificationId: numbe
             <tbody>
               {rows.map((item) => (
                 <tr key={item.id} className="border-b border-ui-wash transition-colors duration-200 last:border-b-0 hover:bg-brand-soft-alt motion-reduce:transition-none">
+                  <td className="px-4 py-3 align-middle text-sm font-medium text-ui-slate-deep">
+                    {(item.codigo_referencia || "").trim() || <span className="text-ui-slate-soft">—</span>}
+                  </td>
                   <td className="px-4 py-3 align-middle">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-tint text-brand-cta" aria-hidden>
                         <conceptIcon.category className="h-[18px] w-[18px]" strokeWidth={1.75} />
                       </span>
-                      <div className="min-w-0">
-                        <span className="block truncate font-semibold leading-5 text-ui-ink">{item.name}</span>
-                        {item.codigo_referencia ? (
-                          <span className="block truncate text-sm text-ui-slate">Cód. {item.codigo_referencia}</span>
-                        ) : null}
-                      </div>
+                      <span className="block truncate font-semibold leading-5 text-ui-ink">{item.name}</span>
                     </div>
                   </td>
                   <td className="w-px whitespace-nowrap px-4 py-3 text-center align-middle">
@@ -1170,22 +1231,22 @@ export function CategoryValueFormPage({ mode }: { mode: "new" | "edit" | "view" 
         </div>
         {mode === "view" ? (
           <>
-            <RecordField icon={conceptIcon.category} label="Nome" wide>
-              {name.trim() ? name : <EmptyMark />}
-            </RecordField>
             <RecordField icon={conceptIcon.category} label="Cód. Ref.">
               {codigoReferencia.trim() ? codigoReferencia : <EmptyMark />}
+            </RecordField>
+            <RecordField icon={conceptIcon.category} label="Nome" wide>
+              {name.trim() ? name : <EmptyMark />}
             </RecordField>
           </>
         ) : (
         <ActionForm className="space-y-5" onSubmit={onSubmit}>
           <div className="space-y-2">
-            <Label className={moduleLabelClass} htmlFor="classification-value-name">Nome</Label>
-            <Input id="classification-value-name" className={moduleFieldClass} required value={name} onChange={(event) => setName(event.target.value)} />
-          </div>
-          <div className="space-y-2">
             <Label className={moduleLabelClass} htmlFor="classification-value-codigo">Cód. Ref.</Label>
             <Input id="classification-value-codigo" className={moduleFieldClass} value={codigoReferencia} onChange={(event) => setCodigoReferencia(event.target.value)} maxLength={64} />
+          </div>
+          <div className="space-y-2">
+            <Label className={moduleLabelClass} htmlFor="classification-value-name">Nome</Label>
+            <Input id="classification-value-name" className={moduleFieldClass} required value={name} onChange={(event) => setName(event.target.value)} />
           </div>
           <div className="flex justify-end border-t border-ui-wash pt-5">
             <Button type="submit" className={modulePrimaryClass}>

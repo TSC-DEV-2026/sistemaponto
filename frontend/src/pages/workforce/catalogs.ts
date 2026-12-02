@@ -10,6 +10,8 @@ export type Catalog = {
   kind?: string
 }
 
+const codigoField: CatalogField = { name: "codigo_referencia", label: "Cód. Ref.", type: "text" }
+
 export const catalogs: Record<string, Catalog> = {
   journeys: {
     path: "/journeys",
@@ -18,8 +20,8 @@ export const catalogs: Record<string, Catalog> = {
     empty: "Nenhuma jornada.",
     backTo: "/staff?tab=journeys",
     fields: [
+      codigoField,
       { name: "name", label: "Nome", type: "text", required: true },
-      { name: "codigo_referencia", label: "Cód. Ref.", type: "text" },
       { name: "note", label: "Observação", type: "textarea" },
     ],
   },
@@ -30,8 +32,8 @@ export const catalogs: Record<string, Catalog> = {
     empty: "Nenhuma função.",
     backTo: "/staff?tab=jobs",
     fields: [
+      codigoField,
       { name: "name", label: "Nome", type: "text", required: true },
-      { name: "codigo_referencia", label: "Cód. Ref.", type: "text" },
     ],
   },
   categories: {
@@ -41,8 +43,8 @@ export const catalogs: Record<string, Catalog> = {
     empty: "Nenhuma categoria.",
     backTo: "/structure?tab=categories",
     fields: [
+      codigoField,
       { name: "name", label: "Nome", type: "text", required: true },
-      { name: "codigo_referencia", label: "Cód. Ref.", type: "text" },
     ],
   },
   units: {
@@ -52,8 +54,8 @@ export const catalogs: Record<string, Catalog> = {
     empty: "Nenhuma empresa.",
     backTo: "/structure?tab=units",
     fields: [
+      codigoField,
       { name: "name", label: "Nome da empresa", type: "text", required: true },
-      { name: "codigo_referencia", label: "Cód. Ref.", type: "text" },
     ],
   },
   teams: {
@@ -63,8 +65,8 @@ export const catalogs: Record<string, Catalog> = {
     empty: "Nenhuma equipe.",
     backTo: "/structure?tab=teams",
     fields: [
+      codigoField,
       { name: "name", label: "Nome da equipe", type: "text", required: true },
-      { name: "codigo_referencia", label: "Cód. Ref.", type: "text" },
       { name: "unit_id", label: "Empresa", type: "select", required: true, searchPath: "/units", loadOptions: () => optionsOf("/units") },
     ],
   },
@@ -75,8 +77,8 @@ export const catalogs: Record<string, Catalog> = {
     empty: "Nenhuma norma.",
     backTo: "/punch-rules?tab=norms",
     fields: [
+      codigoField,
       { name: "name", label: "Nome da norma", type: "text", required: true },
-      { name: "codigo_referencia", label: "Cód. Ref.", type: "text" },
       { name: "union_name", label: "Sindicato", type: "text", required: true },
       {
         name: "kind",
@@ -117,8 +119,8 @@ export const catalogs: Record<string, Catalog> = {
     empty: "Nenhum motivo.",
     backTo: "/punch-rules?tab=reasons",
     fields: [
+      codigoField,
       { name: "name", label: "Nome", type: "text", required: true },
-      { name: "codigo_referencia", label: "Cód. Ref.", type: "text" },
       {
         name: "kind",
         label: "Tipo",
