@@ -25,7 +25,6 @@ OccurrenceKind = Literal[
 VigencyKind = Literal[
     "job",
     "journey",
-    "cost_center",
     "category",
     "unit",
     "team",
@@ -270,7 +269,6 @@ class EmployeeOut(BaseModel):
     situation: str | None
     job_label: str | None
     journey_label: str | None
-    cost_center_label: str | None
     unit_label: str | None
     team_label: str | None
     norm_label: str | None
@@ -284,7 +282,6 @@ class EmployeeOut(BaseModel):
 BulkKind = Literal[
     "job",
     "journey",
-    "cost_center",
     "category",
     "team",
     "norm",

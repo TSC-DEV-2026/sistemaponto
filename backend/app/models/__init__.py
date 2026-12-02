@@ -10,7 +10,6 @@ from app.models.workforce import (  # noqa: F401
     Closing,
     ClosingEvent,
     ClosingJourneyPin,
-    CostCenter,
     Employee,
     EmployeeVigency,
     FiscalFile,

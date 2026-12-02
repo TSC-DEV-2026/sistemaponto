@@ -50,7 +50,6 @@ export type Employee = {
   situation: string | null
   job_label: string | null
   journey_label: string | null
-  cost_center_label: string | null
   unit_label: string | null
   team_label: string | null
   norm_label: string | null

@@ -35,7 +35,6 @@ RESOURCES: dict[str, tuple[type[BaseModel], type[BaseModel]]] = {
     "tenants": (TenantOut, TenantOut),
     "memberships": (MembershipOut, MembershipOut),
     "jobs": (NamedOut, NamedOut),
-    "cost-centers": (NamedOut, NamedOut),
     "categories": (NamedOut, NamedOut),
     "category-values": (CategoryValueOut, CategoryValueOut),
     "units": (NamedOut, NamedOut),

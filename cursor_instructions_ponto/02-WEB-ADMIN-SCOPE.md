@@ -87,9 +87,9 @@ O dashboard não substitui relatórios detalhados.
 
 Gerenciar:
 
-- unidades;
-- setores;
-- equipes.
+- empresas;
+- equipes;
+- categorias.
 
 Mudanças relevantes devem respeitar histórico e vigência.
 
@@ -100,8 +100,8 @@ Mudanças relevantes devem respeitar histórico e vigência.
 Gerenciar:
 
 - funcionários;
-- cargos;
-- centros de custo.
+- funções;
+- categorias.
 
 O cadastro individual do funcionário deve concentrar a consulta contextual.
 
@@ -118,13 +118,12 @@ Funcionário
 
 O histórico deve permitir visualizar mudanças de:
 
-- cargo;
+- função;
 - jornada;
-- centro de custo;
-- unidade;
-- setor;
+- categoria;
+- empresa;
 - equipe;
-- sindicato;
+- norma;
 - gestor, um ou vários ao mesmo tempo;
 - situação.
 
@@ -262,13 +261,11 @@ Não criar submenus desnecessários para cada etapa do fechamento.
 
 Gerenciar:
 
-- sindicatos;
-- convenções;
-- acordos;
+- normas;
 - feriados;
-- regras de ponto.
+- motivos.
 
-Sindicato e convenção alteram as contas da apuração. Os padrões, quando não houver valor próprio, estão em `04-BUSINESS-RULES-AND-WORKFLOWS.md`.
+Norma altera as contas da apuração. Os padrões, quando não houver valor próprio, estão em `04-BUSINESS-RULES-AND-WORKFLOWS.md`.
 
 Não inventar regras trabalhistas não documentadas.
 
@@ -286,9 +283,9 @@ Macrogrupos:
 
 O catálogo inicial tem um relatório por grupo: Ponto, Jornada, Banco de Horas, Ocorrências e Gestão.
 
-Relatórios são analíticos e históricos. Além do funcionário, a consulta filtra por empresa, setor, equipe, função, jornada, sindicato e situação. Empresa, setor, equipe, função, jornada e sindicato aceitam um ou vários. Cada linha usa a vigência que vale na data dela. Os filtros se somam: a pessoa precisa estar em todos os filtros marcados naquele dia.
+Relatórios são analíticos e históricos. Além do funcionário, a consulta filtra por empresa, equipe, função, jornada, norma, categoria e situação. Empresa, equipe, função, jornada, norma e categoria aceitam um ou vários. Cada linha usa a vigência que vale na data dela. Os filtros se somam: a pessoa precisa estar em todos os filtros marcados naquele dia.
 
-Na alteração em massa, a seleção de funcionários usa os mesmos filtros, nesta ordem: empresa, setor, equipe, função, jornada, sindicato e situação. Cada um aceita um registro. A lista usa a vigência de hoje.
+Na alteração em massa, a seleção de funcionários usa os mesmos filtros, nesta ordem: empresa, equipe, função, jornada, norma e situação. Cada um aceita um registro. A lista usa a vigência de hoje.
 
 Dashboard é operacional.
 

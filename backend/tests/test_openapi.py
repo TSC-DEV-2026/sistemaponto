@@ -14,7 +14,6 @@ def test_docs_mostra_cliente_e_bearer():
 
 LIST_FILTERS = {
     "/api/v1/jobs": {"name"},
-    "/api/v1/cost-centers": {"name"},
     "/api/v1/categories": {"name"},
     "/api/v1/category-values": {"name", "category_id"},
     "/api/v1/units": {"name"},

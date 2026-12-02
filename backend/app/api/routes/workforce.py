@@ -12,7 +12,6 @@ from app.core.fields import parse_fields
 from app.models.workforce import (
     Category,
     CategoryValue,
-    CostCenter,
     Holiday,
     Job,
     Journey,
@@ -116,7 +115,6 @@ INT_FILTERS = {
     "norm_id",
     "job_id",
     "journey_id",
-    "cost_center_id",
     "category_id",
     "team_id",
     "manager_id",
@@ -290,7 +288,6 @@ def mount_named(
 
 routers = [
     mount_named("/jobs", "jobs", Job, NamedCreate, NamedUpdate, NamedOut, ("name",), page_size=20),
-    mount_named("/cost-centers", "cost-centers", CostCenter, NamedCreate, NamedUpdate, NamedOut, ("name",), page_size=20),
     mount_named("/categories", "categories", Category, NamedCreate, NamedUpdate, NamedOut, ("name",), page_size=20),
     mount_named(
         "/category-values",
@@ -356,7 +353,7 @@ charges = APIRouter(prefix="/charges", tags=["charges"])
 @employees.get(
     "",
     summary="Listar funcionários",
-    description="Filtros: q, full_name, cpf, person_id, job_id, journey_id, cost_center_id, unit_id, team_id, norm_id, manager_id, situation, category_value_id. q procura nome, CPF e matrícula. category_value_id aceita vários ids separados por vírgula.",
+    description="Filtros: q, full_name, cpf, person_id, job_id, journey_id, unit_id, team_id, norm_id, manager_id, situation, category_value_id. q procura nome, CPF e matrícula. category_value_id aceita vários ids separados por vírgula.",
 )
 @searchable(
     "q",
@@ -365,7 +362,6 @@ charges = APIRouter(prefix="/charges", tags=["charges"])
     "person_id",
     "job_id",
     "journey_id",
-    "cost_center_id",
     "unit_id",
     "team_id",
     "norm_id",
@@ -395,7 +391,6 @@ def list_employees(
                 "person_id",
                 "job_id",
                 "journey_id",
-                "cost_center_id",
                 "unit_id",
                 "team_id",
                 "norm_id",
@@ -1329,7 +1324,6 @@ def report_catalog(
     "full_name",
     "cpf",
     "person_id",
-    "cost_center_id",
     "manager_id",
     "situation",
     "category_value_id",
@@ -1357,7 +1351,6 @@ def reports(
             "full_name",
             "cpf",
             "person_id",
-            "cost_center_id",
             "manager_id",
             "situation",
             "category_value_id",
