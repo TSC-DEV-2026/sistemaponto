@@ -476,3 +476,23 @@ Não bloqueia o fechamento do ponto se 1–4 estiverem feitos.
 ### Entrega
 
 Auther e Sistemaponto quando a mudança for CSP, sink ou HS256. Rotas de negócio e IDOR são sobretudo Sistemaponto (e Auther nas rotas admin/pessoas, se couber). `promptmds` atualiza só o que virar regra permanente (CSP, HS256 off, contrato mobile). Nada deste ponto exige Redis. MFA e “sair obrigatório por tempo absoluto” continuam fora de escopo.
+
+## Ponto 26 — Código de referência nos cadastros
+
+O ID interno continua sendo a chave técnica. Cadastros de estrutura passam a ter um código de negócio opcional para uso interno (rótulo estável, filtro, planilha) e para integração com outro sistema (unidade `789` lá ↔ `123` aqui), sem misturar os dois mundos.
+
+Campo: `codigo_referencia` (string, nullable). Na interface: **Cód. Ref.** Único por tenant em cada tabela (em valor de categoria, único por categoria ou por tenant — fechar no desenho da migration). Vazio é permitido. Não substitui nome nem ID.
+
+Entidades neste ponto:
+
+- Funções (`jobs`)
+- Jornadas (`journeys`) — só a jornada; versões/dias/spans não ganham código
+- Empresas / unidades (`units`)
+- Equipes (`teams`)
+- Categorias (`categories`) e valores (`category_values`)
+- Normas (`norms`)
+- Motivos (`reasons`)
+
+API: criar/editar/listar/detalhe expõem o campo; busca por `codigo_referencia` quando a listagem já tiver filtro de texto ou campo dedicado simples. Site: input **Cód. Ref.** no formulário e coluna/leitura na lista ou ficha, no mesmo padrão visual dos outros campos curtos do catálogo.
+
+Ficam de fora deste ponto (já cobertos ou pouco retorno agora): funcionário (já tem matrícula/`registration_number` e CPF), tenant (slug/documento), feriados, aparelhos e qualquer entidade de movimento (marcação, fechamento, ocorrência).
