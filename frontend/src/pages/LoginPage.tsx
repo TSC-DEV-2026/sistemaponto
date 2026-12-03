@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react"
+import { FormEvent, useEffect, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { ArrowRight, Lock, User } from "lucide-react"
 
@@ -9,6 +9,7 @@ import { CpfField } from "@/components/ui/cpf-field"
 import { PasswordField } from "@/components/ui/password-field"
 import { login } from "@/services/auth.service"
 import { useAuthStore } from "@/store/auth.store"
+import { toastWarning } from "@/store/toast.store"
 import { onlyDigits } from "@/utils/digits"
 
 export function LoginPage() {
@@ -17,11 +18,15 @@ export function LoginPage() {
   const notice = (location.state as { message?: string } | null)?.message || ""
   const [cpf, setCpf] = useState("")
   const [password, setPassword] = useState("")
-  const [message, setMessage] = useState(notice)
+
+  useEffect(() => {
+    if (!notice) return
+    toastWarning(notice)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [notice, location.pathname, navigate])
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    setMessage("")
     try {
       const session = await login(onlyDigits(cpf), password)
       useAuthStore.getState().setSession(session)
@@ -34,12 +39,6 @@ export function LoginPage() {
 
   return (
     <AuthScreen title="Entrar" description="Acesse sua conta para continuar.">
-      {message ? (
-        <p className="mt-4 text-center text-sm leading-6 text-brand-muted" role="status">
-          {message}
-        </p>
-      ) : null}
-
       <ActionForm className="mt-8" onSubmit={onSubmit}>
         <FieldBlock id="cpf" label="CPF" icon={User}>
           <CpfField

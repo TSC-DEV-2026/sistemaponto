@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowLeftRight, Ban, Bell, Calendar, Check, CircleCheck, CircleX, Clock, Download, Eye, FileClock, FilePlus, FileText, Filter, Info, List, Loader2, Lock, Plus, Printer, QrCode, RotateCcw, ScanFace, Search, Send, SlidersHorizontal, Trash2, Upload, X, ChevronLeft, ChevronRight } from "lucide-react"
+import { ArrowLeft, ArrowLeftRight, Ban, Bell, Calendar, Check, CircleCheck, CircleX, Clock, Download, Eye, FileClock, FilePlus, FileText, Filter, List, Loader2, Lock, Plus, Printer, QrCode, RotateCcw, ScanFace, Search, Send, SlidersHorizontal, Trash2, Upload, X, ChevronLeft, ChevronRight } from "lucide-react"
 
 import { conceptIcon } from "@/utils/concept-icons"
 import { FormEvent, useContext, useEffect, useMemo, useRef, useState } from "react"
@@ -9,6 +9,7 @@ import { ActionForm } from "@/components/ui/action-form"
 import { ActionTip } from "@/components/ui/action-tip"
 import { BackLink } from "@/components/ui/back-link"
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { DatePickerField, YearPickerField } from "@/components/ui/date-picker-field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -16,7 +17,7 @@ import { ListPlaceholder } from "@/components/ui/list-placeholder"
 import { Spinner } from "@/components/ui/spinner"
 import { SiteSelect } from "@/components/ui/site-select"
 import { EmployeeCombobox } from "@/components/workforce/employee-combobox"
-import { OrganizationFilterFields, useOrganizationFilters } from "@/components/workforce/organization-filters"
+import { OrganizationFiltersDrawer, useOrganizationFilters } from "@/components/workforce/organization-filters"
 import { moduleCardClass, moduleDangerClass, moduleDangerIconClass, moduleFieldClass, moduleIconClass, moduleLabelClass, modulePrimaryClass, moduleQuietClass, moduleTextClass } from "@/components/workforce/module-visual"
 import { ListPager, usePagedList } from "@/components/workforce/list-controls"
 import { ClosingConfirmDialog } from "@/pages/workforce/ClosingFormPage"
@@ -42,8 +43,11 @@ import {
   type ReportCatalogItem,
   type TimeRequest,
 } from "@/services/workforce.service"
+import { api } from "@/services/api"
 import { useAuthStore } from "@/store/auth.store"
-import { toastError } from "@/store/toast.store"
+import { toastError, toastSuccess, toastWarning } from "@/store/toast.store"
+import type { ApiResponse } from "@/types/api"
+import { apiErrorMessage } from "@/utils/api-error"
 import { cn } from "@/utils/cn"
 import { clockMethodLabel } from "@/utils/labels"
 import {
@@ -82,9 +86,6 @@ const clockCards = {
   },
 } as const
 
-const clockNote =
-  "O próprio funcionário registra pelo tipo da ficha. O simples é o botão nesta tela. QR Code e reconhecimento facial são feitos no aplicativo."
-
 export function TimeClockPage() {
   const role = useAuthStore((state) => state.user?.role)
   const personId = useAuthStore((state) => state.user?.person_id)
@@ -95,8 +96,6 @@ export function TimeClockPage() {
   }, [role, navigate])
   const [mine, setMine] = useState<Employee | null>(null)
   const [loading, setLoading] = useState(true)
-  const [message, setMessage] = useState("")
-  const [failed, setFailed] = useState(false)
   const method = mine?.clock_method || "simple"
   const card = method === "qr" || method === "face" || method === "simple" ? clockCards[method] : null
   const Icon = card?.icon ?? Clock
@@ -107,15 +106,20 @@ export function TimeClockPage() {
     setMine(null)
     if (!personId) {
       setLoading(false)
+      toastWarning("O cadastro precisa estar ligado ao acesso para o funcionário marcar o próprio ponto.")
       return
     }
     listRecords<Employee>("/employees", { page: 1, limit: 1, person_id: personId, fields: employeePickFields })
       .then((page) => {
-        if (active) setMine(page.items[0] ?? null)
+        if (!active) return
+        const row = page.items[0] ?? null
+        setMine(row)
+        if (!row) {
+          toastWarning("O cadastro precisa estar ligado ao acesso para o funcionário marcar o próprio ponto.")
+        }
       })
       .catch((caught: unknown) => {
         if (!active) return
-        setFailed(true)
         toastError(caught instanceof Error ? caught.message : "Não foi possível listar.")
       })
       .finally(() => {
@@ -127,10 +131,8 @@ export function TimeClockPage() {
   }, [tenantId, personId])
 
   async function punchSimple(employeeId: number) {
-    setMessage("")
     try {
       await createRecord("/punches", { employee_id: employeeId, occurred_at: new Date().toISOString(), note: null })
-      setMessage("Marcação registrada.")
     } catch {
       // O interceptor já avisou o erro.
     }
@@ -140,10 +142,6 @@ export function TimeClockPage() {
 
   return (
     <div className="w-full min-w-0 space-y-5">
-      <div className="flex gap-3 rounded-xl border border-brand-cta/7 bg-brand-cta/5 px-4 py-4">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-cta" strokeWidth={1.75} aria-hidden />
-        <p className="text-sm leading-6 text-ui-heading">{clockNote}</p>
-      </div>
       {loading ? (
         <div className="flex justify-center rounded-[14px] border border-ui-line bg-white px-5 py-10">
           <Spinner />
@@ -173,8 +171,6 @@ export function TimeClockPage() {
           ) : null}
         </article>
       ) : null}
-      {!loading && !mine && !failed ? <p className="text-sm text-brand-muted">O cadastro precisa estar ligado ao acesso para o funcionário marcar o próprio ponto.</p> : null}
-      {message ? <p className="text-sm text-brand-muted">{message}</p> : null}
     </div>
   )
 }
@@ -750,7 +746,7 @@ export function RequestsPage() {
       action,
       kind: item.kind,
       kindLabel: requestKindLabel[item.kind] || item.kind,
-      person: String(item.employee_id),
+      person: item.full_name || "Não informado",
     })
   }
 
@@ -920,7 +916,7 @@ export function RequestsPage() {
         {!inbox.loading && !inbox.error && inbox.items.length > 0 ? (
           <ul className="flex flex-col gap-3">
             {inbox.items.map((item) => {
-              const person = String(item.employee_id)
+              const person = item.full_name || "Não informado"
               const kindLabel = requestKindLabel[item.kind] || item.kind
               const punches = requestedPunches(item.punches ?? [])
               const period = periodText(item)
@@ -1655,15 +1651,26 @@ const noticeChannels = [
 ] as const
 
 function NoticeChannel({ value, onChange }: { value: (typeof noticeChannels)[number][0]; onChange: (next: (typeof noticeChannels)[number][0]) => void }) {
+  const index = Math.max(0, noticeChannels.findIndex(([id]) => id === value))
   return (
-    <span className="inline-flex shrink-0 rounded-lg bg-ui-line-muted p-0.5" role="group" aria-label="Canal">
+    <span className="relative inline-grid shrink-0 grid-cols-3 rounded-lg bg-ui-line-muted p-0.5" role="group" aria-label="Canal">
+      <span
+        className="pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc((100%-0.25rem)/3)] rounded-md bg-white shadow-[0_1px_2px_rgb(var(--ui-shadow)/0.08)] transition-transform duration-300 ease-out motion-reduce:transition-none"
+        style={{ transform: `translateX(${index * 100}%)` }}
+        aria-hidden
+      />
       {noticeChannels.map(([id, label]) => (
         <button
           key={id}
           type="button"
           aria-pressed={value === id}
-          className={cn("h-8 rounded-md px-2.5 text-xs font-medium", value === id ? "bg-white text-brand-ink-strong shadow-[0_1px_2px_rgb(var(--ui-shadow)/0.08)]" : "text-brand-muted")}
-          onClick={() => onChange(id)}
+          className={cn(
+            "relative z-10 h-8 rounded-md px-2.5 text-xs font-medium transition-colors duration-300 motion-reduce:transition-none",
+            value === id ? "text-brand-ink-strong" : "text-brand-muted",
+          )}
+          onClick={() => {
+            if (id !== value) onChange(id)
+          }}
         >
           {label}
         </button>
@@ -1722,18 +1729,42 @@ export function NotificationsPage() {
   }
 
   async function mark(id: number) {
+    const previous = notices.items
+    notices.setItems((current) =>
+      current.map((item) => (item.id === id ? { ...item, read_at: item.read_at || new Date().toISOString() } : item)),
+    )
     try {
       await updateRecord("/notices", id, { read: true })
-      notices.reload()
       notifyNoticesChanged()
+      notices.reload()
     } catch {
-      // O interceptor já avisou o erro.
+      notices.setItems(previous)
     }
   }
 
   async function setEnabled(kind: string, next: boolean) {
+    const previous = preferences
+    const row = preferences.find((item) => item.kind === kind)
+    setPreferences((current) => {
+      if (row) {
+        return current.map((item) => (item.id === row.id ? { ...item, enabled: next } : item))
+      }
+      if (!next) {
+        return [
+          ...current,
+          {
+            id: -Date.now(),
+            person_id: 0,
+            kind,
+            enabled: false,
+            channel: "both",
+            created_at: new Date().toISOString(),
+          },
+        ]
+      }
+      return current
+    })
     try {
-      const row = preferences.find((item) => item.kind === kind)
       if (row) {
         await updateRecord("/notice-preferences", row.id, { enabled: next })
       } else if (!next) {
@@ -1741,13 +1772,30 @@ export function NotificationsPage() {
       }
       await load()
     } catch {
-      // O interceptor já avisou o erro.
+      setPreferences(previous)
     }
   }
 
   async function setChannel(kind: string, channel: (typeof noticeChannels)[number][0]) {
+    const previous = preferences
+    const row = preferenceRow(kind)
+    setPreferences((current) => {
+      if (row) {
+        return current.map((item) => (item.id === row.id ? { ...item, enabled: true, channel } : item))
+      }
+      return [
+        ...current,
+        {
+          id: -Date.now(),
+          person_id: 0,
+          kind,
+          enabled: true,
+          channel,
+          created_at: new Date().toISOString(),
+        },
+      ]
+    })
     try {
-      const row = preferenceRow(kind)
       if (row) {
         await updateRecord("/notice-preferences", row.id, { enabled: true, channel })
       } else {
@@ -1755,7 +1803,7 @@ export function NotificationsPage() {
       }
       await load()
     } catch {
-      // O interceptor já avisou o erro.
+      setPreferences(previous)
     }
   }
 
@@ -1804,10 +1852,12 @@ export function NotificationsPage() {
           ) : null}
         </div>
         {sent !== null ? <p className="text-sm font-medium text-brand-cta">{sent} avisos enviados.</p> : null}
-        <div className="space-y-2">
-          <Label className={moduleLabelClass} htmlFor="notice-employee">Funcionário</Label>
-          <EmployeeCombobox id="notice-employee" value={noticeEmployee} emptyLabel="Todos" onChange={setNoticeEmployee} />
-        </div>
+        {canSend ? (
+          <div className="space-y-2">
+            <Label className={moduleLabelClass} htmlFor="notice-employee">Funcionário</Label>
+            <EmployeeCombobox id="notice-employee" value={noticeEmployee} emptyLabel="Todos" onChange={setNoticeEmployee} />
+          </div>
+        ) : null}
         {notices.loading && notices.items.length === 0 && !notices.error ? (
           <div className="flex justify-center py-10" role="status">
             <Spinner label="Carregando as notificações" className="h-8 w-8 text-brand-cta" />
@@ -2086,7 +2136,14 @@ export function ReportsPage() {
   return (
     <div className="w-full min-w-0 space-y-4">
       <ActionForm className="rounded-xl border border-ui-line-soft bg-white p-5 shadow-[0_8px_24px_rgb(var(--ui-shadow)/0.04)] sm:p-6" onSubmit={consult}>
-        <div className={cn("grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:items-end", kind === "employees" ? "xl:grid-cols-[minmax(180px,1.5fr)_minmax(140px,0.95fr)_minmax(180px,1.15fr)_auto]" : "xl:grid-cols-[minmax(180px,1.5fr)_minmax(140px,0.95fr)_minmax(140px,0.95fr)_minmax(180px,1.15fr)_auto]")}>
+        <div
+          className={cn(
+            "grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:items-end",
+            kind === "employees"
+              ? "xl:grid-cols-[minmax(180px,1.35fr)_minmax(140px,0.9fr)_minmax(170px,1.05fr)_auto_auto]"
+              : "xl:grid-cols-[minmax(170px,1.25fr)_minmax(130px,0.85fr)_minmax(130px,0.85fr)_minmax(160px,1fr)_auto_auto]",
+          )}
+        >
           <div className="min-w-0 space-y-2">
             <Label className={moduleLabelClass} htmlFor="report-kind">
               Tipo de relatório
@@ -2097,9 +2154,9 @@ export function ReportsPage() {
             <DatePickerField id="report-start" label={kind === "employees" ? "Dia" : "De"} value={startsOn} onChange={setStartsOn} required />
           </div>
           {kind === "employees" ? null : (
-          <div className="min-w-0">
-            <DatePickerField id="report-end" label="Até" value={endsOn} onChange={setEndsOn} required />
-          </div>
+            <div className="min-w-0">
+              <DatePickerField id="report-end" label="Até" value={endsOn} onChange={setEndsOn} required />
+            </div>
           )}
           <div className="min-w-0 space-y-2">
             <Label className={moduleLabelClass} htmlFor="report-employee">
@@ -2107,29 +2164,26 @@ export function ReportsPage() {
             </Label>
             <EmployeeCombobox id="report-employee" value={employeeId} emptyLabel="Todos" loading={!filtersReady} onChange={setEmployeeId} />
           </div>
-          <Button type="submit" className={cn(modulePrimaryClass, "h-[50px] w-full px-5 sm:col-span-2 xl:col-span-1 xl:w-auto")} disabled={loading}>
+          <Button
+            type="button"
+            variant="outline"
+            className={cn(
+              "h-[50px] w-full gap-2 rounded-[10px] border border-ui-line-strong bg-white px-4 text-[15px] font-semibold text-ui-ink shadow-[0_4px_10px_rgb(var(--ui-shadow)/0.06)] transition-[background-color,border-color,box-shadow] duration-200 hover:border-brand-cta/30 hover:bg-brand-soft-alt hover:text-brand-cta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cta/30 sm:col-span-1 xl:w-auto",
+              places.active ? "border-brand-cta/35 bg-brand-cta/10 text-brand-cta shadow-[0_6px_14px_rgb(var(--brand-cta)/0.12)]" : undefined,
+            )}
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen(true)}
+          >
+            <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            Mais filtros
+          </Button>
+          <Button type="submit" className={cn(modulePrimaryClass, "h-[50px] w-full px-5 sm:col-span-1 xl:w-auto")} disabled={loading}>
             <Search className="h-4 w-4" aria-hidden />
             Consultar
           </Button>
         </div>
-        <div className="mt-5 flex items-center justify-between gap-3">
-          <p className="text-sm font-medium text-ui-ink">Filtros</p>
-          <button
-            type="button"
-            className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors", filtersOpen || places.active ? "bg-brand-cta/10 text-brand-cta" : "text-ui-slate hover:bg-ui-paper hover:text-ui-ink")}
-            aria-expanded={filtersOpen}
-            aria-label={filtersOpen ? "Ocultar filtros" : "Mostrar filtros"}
-            onClick={() => setFiltersOpen((current) => !current)}
-          >
-            <Filter className="h-4 w-4" strokeWidth={1.75} />
-          </button>
-        </div>
-        {filtersOpen ? (
-        <div className="mt-4 rounded-xl border border-ui-line bg-ui-canvas p-4">
-          <OrganizationFilterFields idPrefix="report" filters={places} />
-        </div>
-        ) : null}
       </ActionForm>
+      <OrganizationFiltersDrawer open={filtersOpen} idPrefix="report" filters={places} onClose={() => setFiltersOpen(false)} />
       {result && applied ? (
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {(
@@ -2166,7 +2220,12 @@ export function ReportsPage() {
         </div>
       ) : null}
       {result ? (
-        <section className="space-y-4" aria-busy={loading || undefined}>
+        <section className="relative space-y-4" aria-busy={loading || undefined}>
+          {loading ? (
+            <div className="absolute inset-0 z-10 flex items-start justify-center rounded-xl bg-white/70 pt-16" role="status" aria-live="polite">
+              <Spinner label="Consultando o relatório" className="h-8 w-8 text-brand-cta" />
+            </div>
+          ) : null}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-lg font-semibold text-ui-ink">
@@ -2357,7 +2416,6 @@ function AfdPanel() {
   const [endsOn, setEndsOn] = useState("")
   const [afdFile, setAfdFile] = useState<File | null>(null)
   const [fileKey, setFileKey] = useState(0)
-  const [imported, setImported] = useState<FiscalImport | null>(null)
   const [generating, setGenerating] = useState(false)
   const [importing, setImporting] = useState(false)
   const importingLock = useRef(false)
@@ -2380,7 +2438,6 @@ function AfdPanel() {
   async function importAfd(file: File | null) {
     if (importingLock.current) return
     setAfdFile(file)
-    setImported(null)
     if (!file || !file.name.toLowerCase().endsWith(".txt")) {
       toastError("Selecione um arquivo .txt.")
       return
@@ -2399,12 +2456,14 @@ function AfdPanel() {
         toastError("O arquivo está vazio.")
         return
       }
-      const outcome = await createRecord<FiscalImport>("/fiscal-files/imports", { content })
-      setImported(outcome)
+      const response = await api.post<ApiResponse<FiscalImport>>("/fiscal-files/imports", { content }, { silent: true })
+      const outcome = response.data.data
+      if (!outcome) throw new Error("Não foi possível importar o arquivo.")
+      toastSuccess(`${outcome.created} criadas, ${outcome.ignored} já existiam e foram ignoradas, ${outcome.blocked} não entraram.`)
       setAfdFile(null)
       setFileKey((current) => current + 1)
-    } catch {
-      // O interceptor já avisou o erro.
+    } catch (caught) {
+      toastError(apiErrorMessage(caught))
     } finally {
       importingLock.current = false
       setImporting(false)
@@ -2494,11 +2553,6 @@ function AfdPanel() {
             </p>
           ) : null}
         </div>
-        {imported ? (
-          <p className="mt-4 text-sm text-ui-slate">
-            {imported.created} criadas, {imported.ignored} já existiam e foram ignoradas, {imported.blocked} não entraram.
-          </p>
-        ) : null}
       </section>
     </div>
   )
@@ -2527,12 +2581,12 @@ function PayrollTotalsPanel() {
   const [month, setMonth] = useState(String(new Date().getMonth() + 1))
   const [startsOn, setStartsOn] = useState("")
   const [endsOn, setEndsOn] = useState("")
-  const [notice, setNotice] = useState("")
   const [generating, setGenerating] = useState(false)
   const [savingEvent, setSavingEvent] = useState(false)
   const [systemEvent, setSystemEvent] = useState<string>("worked")
   const [externalCode, setExternalCode] = useState("")
   const [timeFormat, setTimeFormat] = useState("centesimal")
+  const [pendingEvent, setPendingEvent] = useState<PayrollEvent | null>(null)
   const events = usePagedList<PayrollEvent>("/payroll-events", {}, canManage)
   const usedEvents = events.items.map((item) => item.system_event).join("|")
   const availableEvents = payrollEventOptions.filter(([value]) => !usedEvents.split("|").filter(Boolean).includes(value))
@@ -2550,7 +2604,6 @@ function PayrollTotalsPanel() {
   async function generatePayroll(event: FormEvent) {
     event.preventDefault()
     if (generating) return
-    setNotice("")
     setGenerating(true)
     try {
       const body =
@@ -2559,7 +2612,7 @@ function PayrollTotalsPanel() {
           : { kind: "payroll", year: Number(year), month: Number(month) }
       const file = await generateFiscalFile(body)
       downloadFiscalFile(file)
-      setNotice("Download iniciado.")
+      toastSuccess("Download iniciado.")
     } catch {
       // O interceptor já avisou o erro.
     } finally {
@@ -2593,9 +2646,11 @@ function PayrollTotalsPanel() {
     }
   }
 
-  async function removeEvent(id: number) {
+  async function removeEvent() {
+    if (!pendingEvent) return
     try {
-      await removeRecord("/payroll-events", id)
+      await removeRecord("/payroll-events", pendingEvent.id)
+      setPendingEvent(null)
       events.reload()
     } catch {
       // O interceptor já avisou o erro.
@@ -2717,7 +2772,7 @@ function PayrollTotalsPanel() {
                     Código {item.external_code} · {item.time_format === "sexagesimal" ? "sexagesimal" : "centesimal"}
                   </p>
                 </div>
-                <Button type="button" className={cn(moduleDangerClass, "h-10")} onClick={() => void removeEvent(item.id)}>
+                <Button type="button" variant="outline" className={cn(moduleQuietClass, "h-10 hover:border-[rgb(var(--danger)/0.4)] hover:bg-[rgb(var(--danger)/0.08)] hover:text-danger")} onClick={() => setPendingEvent(item)}>
                   <Trash2 className="h-4 w-4" />
                   Excluir
                 </Button>
@@ -2728,7 +2783,14 @@ function PayrollTotalsPanel() {
           <p className="mt-4 text-sm text-ui-slate">Nenhum evento configurado. Sem isso o arquivo da folha não é gerado.</p>
         )}
       </section>
-      {notice ? <p className="text-sm text-ui-slate" role="status">{notice}</p> : null}
+      <ConfirmDeleteDialog
+        open={pendingEvent !== null}
+        title="Excluir este evento?"
+        description="Este evento sai da configuração da folha."
+        detail={pendingEvent ? payrollEventLabel[pendingEvent.system_event] || pendingEvent.system_event : undefined}
+        onClose={() => setPendingEvent(null)}
+        onConfirm={removeEvent}
+      />
     </div>
   )
 }

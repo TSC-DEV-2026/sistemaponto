@@ -39,6 +39,8 @@ function catalogPatterns(): Pattern[] {
 const patterns: Pattern[] = [
   ...catalogPatterns(),
   { path: "/", title: "Dashboard", subtitle: "Visão geral do sistema" },
+  { path: "/my-punches", title: "Minhas marcações", subtitle: "Consulte o histórico das suas marcações" },
+  { path: "/my-hour-bank", title: "Banco de horas", subtitle: "Consulte o saldo do seu banco" },
   { path: "/timekeeping", title: "Ponto", subtitle: "Apure o período, consulte o banco de horas e feche o período" },
   { path: "/calculations/:workDate", title: "Detalhes da apuração", subtitle: "Detalhamento das horas apuradas" },
   { path: "/punches/corrections", title: "Ajustar marcações", subtitle: "Corrija as marcações do dia" },

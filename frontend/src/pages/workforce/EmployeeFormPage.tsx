@@ -688,11 +688,6 @@ export function EmployeeFormPage() {
     }
   }
 
-  const notice =
-    id === null
-      ? "O funcionário nasce ativo. O acesso nasce deste CPF. O e-mail é obrigatório quando a pessoa ainda não existe. A senha não fica neste sistema. O papel continua em Permissões e Acessos."
-      : ""
-
   return (
     <div className="w-full min-w-0 space-y-5">
       <div className="w-full">
@@ -737,12 +732,6 @@ export function EmployeeFormPage() {
       {id === null || tab === "data" ? (
       <ActionForm className={cn(moduleCardClass, "space-y-5")} onSubmit={onSubmit}>
         <SectionHeading icon={conceptIcon.employee} title={id === null ? "Novo funcionário" : "Informações principais"} />
-        {notice ? (
-          <div className="flex items-start gap-3 rounded-xl border border-brand-cta/16 bg-brand-tint px-4 py-3">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-cta" strokeWidth={1.75} aria-hidden />
-            <p className="text-sm leading-6 text-ui-slate-deep">{notice}</p>
-          </div>
-        ) : null}
         <div className="space-y-2">
           <Label className={moduleLabelClass} htmlFor="name">
             Nome

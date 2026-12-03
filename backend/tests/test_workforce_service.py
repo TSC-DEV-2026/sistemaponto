@@ -1272,6 +1272,10 @@ def test_aprovacao_de_ajuste_grava_a_marcacao():
             "occurred_at": datetime(2026, 10, 6, 21, 3, tzinfo=BR),
         },
     )
+    assert created["full_name"] == "Ana Lima"
+    listed, total = workforce.list_requests(admin(), 1, 20, {})
+    assert total == 1
+    assert listed[0]["full_name"] == "Ana Lima"
     workforce.decide_request(admin(), created["id"], {"status": "approved", "decision_note": None})
     assert repo.count_model(Punch, tenant_id=1) == 1
     assert repo.count_model(Occurrence, tenant_id=1) == 1

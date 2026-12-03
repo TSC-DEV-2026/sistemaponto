@@ -287,7 +287,6 @@ export function ClosingFormPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold text-ui-ink">{person.full_name || "Não informado"}</span>
                         <span className="mt-0.5 block truncate text-sm text-ui-slate">Matrícula {registration(person.registration_number)}</span>
-                        {notice ? <span className="mt-0.5 block truncate text-sm font-medium text-warn-brown">{notice}</span> : null}
                       </span>
                     </label>
                   </li>

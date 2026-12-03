@@ -1,0 +1,78 @@
+/*
+  Paleta GeneX navy — guardada para uso futuro.
+  NÃO importar este arquivo. Quando for aplicar de novo, copie os tokens
+  para frontend/src/styles/globals.css e alinhe mobile/mobile2 BrandColors.
+
+  Hex de referência: #112C5C #071533 #7F96B1 #F3F5F7
+  Apps (Dart):
+    paper F3F5F7 | panel E5EAF0 | cta 112C5C | ctaDeep 071533
+    wordmark 112C5C | wordmarkOnDark 9BB4D7 | markPanel 050E24 | focus 38517A
+*/
+
+:root {
+  --primary: 218 69% 21%;
+  --primary-foreground: 0 0% 100%;
+
+  /* ── Brand GeneX navy: #112C5C #071533 #7F96B1 #F3F5F7 ── */
+  --brand-ink: 10 10 10;
+  --brand-paper: 243 245 247;
+  --brand-panel: 229 234 240;
+  --brand-muted: 82 82 91;
+  --brand-quiet: 113 113 122;
+  --brand-placeholder: 156 163 175;
+  --brand-cta: 17 44 92;
+  --brand-cta-hover: 36 84 158;
+  --brand-cta-deep: 7 21 51;
+  --brand-ink-strong: 7 21 51;
+  --brand-ink-deep: 5 14 36;
+  --brand-nav: 7 21 51;
+  --brand-tint: 238 240 244;
+  --brand-soft: 244 246 248;
+  --brand-soft-alt: 248 249 250;
+  --brand-wash: 231 234 239;
+  --brand-mist: 193 200 213;
+  --brand-edge: 155 166 187;
+  --brand-glow: 117 133 160;
+  --brand-leaf: 131 145 170;
+  --brand-leaf-border: 169 179 196;
+  --brand-leaf-fill: 212 217 226;
+  --brand-field: 174 183 200;
+  --brand-field-mid: 188 196 209;
+  --brand-focus: 36 84 158;
+  --brand-focus-ring: 17 44 92;
+  --brand-focus-glow: 155 180 215;
+  --brand-focus-hover: 36 84 158;
+  --brand-wordmark: 17 44 92;
+  --brand-wordmark-on-dark: 155 180 215;
+  --brand-auth: 17 44 92;
+  --brand-auth-hover: 36 84 158;
+  --brand-auth-active: 7 21 51;
+  --brand-line: 34 34 34;
+  --brand-accent: 127 150 177;
+  --brand-danger: 239 83 80;
+  --brand-success-ink: 20 83 45;
+  --brand-lime: 127 150 177;
+
+  --ui-paper: 243 245 247;
+  --ui-panel: 229 234 240;
+
+  /* Info segue o azul-marinho da marca */
+  --info: 17 44 92;
+  --info-bright: 36 84 158;
+  --info-ink: 7 21 51;
+  --info-soft: 231 234 239;
+  --info-wash: 244 246 248;
+  --info-arrow: 193 200 213;
+
+  --tone-blue: 36 84 158;
+  --tone-blue-soft: 231 234 239;
+  --tone-blue-wash: 244 246 248;
+  --tone-blue-arrow: 193 200 213;
+
+  --sidebar-from: 5 14 36;
+  --sidebar-mid: 7 21 51;
+  --sidebar-deep: 17 44 92;
+  --sidebar-end: 5 14 36;
+  --sidebar-tab: 243 245 247;
+  --sidebar-lime: 127 150 177;
+}

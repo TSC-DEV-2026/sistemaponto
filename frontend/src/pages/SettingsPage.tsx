@@ -1,5 +1,5 @@
 import { Bell, Layers, ChevronRight, IdCard, KeyRound, Mail, Pencil, Save, Send, Shield, User, X, type LucideIcon } from "lucide-react"
-import { FormEvent, useEffect, useState, type ReactNode } from "react"
+import { FormEvent, useEffect, useState, type CSSProperties, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 
 import { ActionForm } from "@/components/ui/action-form"
@@ -13,6 +13,8 @@ import { useAuthStore } from "@/store/auth.store"
 import { toastError } from "@/store/toast.store"
 import { cn } from "@/utils/cn"
 import { formatCpf } from "@/utils/digits"
+
+const cardShadow = "shadow-[0_4px_12px_rgb(var(--ui-shadow)/0.035),0_10px_28px_rgb(var(--ui-shadow)/0.045)]"
 
 function shown(value: string | undefined) {
   const text = (value || "").trim()
@@ -28,7 +30,7 @@ function initials(name: string) {
 
 function IconTile({ icon: Icon }: { icon: LucideIcon }) {
   return (
-    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-cta/10 text-brand-cta" aria-hidden>
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[rgb(var(--tone-blue)/0.12)] text-tone-blue" aria-hidden>
       <Icon className="h-5 w-5" strokeWidth={1.75} />
     </span>
   )
@@ -36,8 +38,8 @@ function IconTile({ icon: Icon }: { icon: LucideIcon }) {
 
 function AccountFact({ icon: Icon, label, value, wrap = false }: { icon: LucideIcon; label: string; value: ReactNode; wrap?: boolean }) {
   return (
-    <div className="flex min-h-[66px] min-w-0 items-center gap-3 rounded-[10px] border border-ui-line bg-ui-canvas px-3.5 py-3">
-      <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] bg-brand-tint text-brand-cta" aria-hidden>
+    <div className="flex min-h-[66px] min-w-0 items-center gap-3 rounded-[12px] border border-ui-line-hair bg-ui-canvas px-3.5 py-3">
+      <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] bg-[rgb(var(--tone-blue)/0.12)] text-tone-blue" aria-hidden>
         <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
       </span>
       <div className="min-w-0">
@@ -45,6 +47,46 @@ function AccountFact({ icon: Icon, label, value, wrap = false }: { icon: LucideI
         <p className={cn("mt-0.5 text-[15px] font-semibold leading-5 text-ui-ink", wrap ? "break-all" : "truncate")}>{value}</p>
       </div>
     </div>
+  )
+}
+
+function SettingsLink({
+  to,
+  icon: Icon,
+  title,
+  text,
+}: {
+  to: string
+  icon: LucideIcon
+  title: string
+  text?: string
+}) {
+  return (
+    <Link
+      to={to}
+      className={cn(
+        "dashboard-card group flex items-center gap-4 rounded-[16px] border border-ui-line bg-white px-5 py-5",
+        cardShadow,
+      )}
+      style={
+        {
+          "--card-hover-shadow": "0 12px 24px rgb(var(--info-ink)/0.12), 0 20px 40px rgb(var(--info-ink)/0.07)",
+          "--card-hover-border": "rgb(var(--tone-blue)/0.22)",
+          "--card-arrow-hover": "rgb(var(--tone-blue-soft))",
+        } as CSSProperties
+      }
+    >
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-[rgb(var(--tone-blue)/0.12)] text-tone-blue" aria-hidden>
+        <Icon className="h-5 w-5" strokeWidth={1.75} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-semibold text-ui-ink">{title}</span>
+        {text ? <span className="mt-0.5 block text-sm text-ui-slate">{text}</span> : null}
+      </span>
+      <span className="card-arrow-wrap flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ui-line-muted text-ui-slate" aria-hidden>
+        <ChevronRight className="card-arrow h-4 w-4" strokeWidth={1.75} />
+      </span>
+    </Link>
   )
 }
 
@@ -61,7 +103,6 @@ export function SettingsPage() {
   const [name, setName] = useState(user?.full_name || "")
   const [email, setEmail] = useState(user?.email || "")
   const [resendEmail, setResendEmail] = useState(user?.email || "")
-  const [message, setMessage] = useState("")
   const [loaded, setLoaded] = useState(Boolean(user))
 
   useEffect(() => {
@@ -88,7 +129,6 @@ export function SettingsPage() {
 
   async function onSave(event: FormEvent) {
     event.preventDefault()
-    setMessage("")
     try {
       const saved = await updateAccount(name.trim(), email.trim())
       setSession(saved)
@@ -103,10 +143,8 @@ export function SettingsPage() {
 
   async function onResend(event: FormEvent) {
     event.preventDefault()
-    setMessage("")
     try {
-      const result = await resendVerification(resendEmail.trim())
-      setMessage(result.message)
+      await resendVerification(resendEmail.trim())
     } catch {
       // O interceptor já avisou o erro.
     }
@@ -119,85 +157,98 @@ export function SettingsPage() {
 
   return (
     <div className="w-full min-w-0 space-y-4">
-      {accountAdmin ? <section className={cn(moduleCardClass, "space-y-5")}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-tint text-sm font-semibold text-brand-cta" aria-hidden>
-              {initials(displayName)}
-            </span>
-            <div className="min-w-0">
-              <h2 className="truncate text-lg font-semibold text-ui-ink">{displayName.trim() || "Minha conta"}</h2>
-              <p className="text-sm text-ui-slate">Informações do perfil</p>
-            </div>
-          </div>
-          {loaded && user && !editing ? (
-            <Button
-              type="button"
-              className={cn(moduleQuietClass, "h-11 w-full px-4 sm:w-auto")}
-              onClick={() => {
-                setName(user.full_name || "")
-                setEmail(user.email || "")
-                setEditing(true)
-              }}
-            >
-              <Pencil className="h-4 w-4 text-brand-cta" />
-              Editar
-            </Button>
-          ) : null}
-        </div>
-        {!loaded ? (
-          <div className="flex justify-center py-10" role="status">
-            <Spinner label="Carregando a conta" className="h-8 w-8 text-brand-cta" />
-          </div>
-        ) : null}
-        {loaded && user && editing ? (
-          <ActionForm className="space-y-4" onSubmit={onSave}>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label className={moduleLabelClass} htmlFor="account-name">Nome</Label>
-                <Input id="account-name" className={moduleFieldClass} value={name} onChange={(event) => setName(event.target.value)} required />
-              </div>
-              <div className="space-y-2">
-                <Label className={moduleLabelClass} htmlFor="account-email">E-mail</Label>
-                <Input id="account-email" className={moduleFieldClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+      {accountAdmin ? (
+        <section className={cn(moduleCardClass, "space-y-5")}>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--tone-blue)/0.12)] text-sm font-semibold text-tone-blue" aria-hidden>
+                {initials(displayName)}
+              </span>
+              <div className="min-w-0">
+                <h2 className="truncate text-lg font-semibold text-ui-ink">{displayName.trim() || "Minha conta"}</h2>
+                <p className="text-sm text-ui-slate">Informações do perfil</p>
               </div>
             </div>
-            <AccountFact icon={IdCard} label="CPF" value={shown(formatCpf(user.cpf || ""))} />
-            <div className="flex flex-wrap justify-end gap-2">
+            {loaded && user && !editing ? (
               <Button
                 type="button"
-                className={cn(moduleQuietClass, "h-11 px-4")}
+                className={cn(moduleQuietClass, "h-11 w-full px-4 sm:w-auto")}
                 onClick={() => {
                   setName(user.full_name || "")
                   setEmail(user.email || "")
-                  setEditing(false)
+                  setEditing(true)
                 }}
               >
-                <X className="h-4 w-4" />
-                Cancelar
+                <Pencil className="h-4 w-4 text-brand-cta" />
+                Editar
               </Button>
-              <Button type="submit" className={modulePrimaryClass}>
-                <Save className="h-4 w-4" />
-                Salvar
-              </Button>
-            </div>
-          </ActionForm>
-        ) : null}
-        {loaded && user && !editing ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <AccountFact icon={User} label="Nome" value={shown(user.full_name)} />
-            <AccountFact icon={Mail} label="E-mail" value={shown(user.email)} wrap />
-            <AccountFact icon={IdCard} label="CPF" value={shown(formatCpf(user.cpf || ""))} />
+            ) : null}
           </div>
-        ) : null}
-      </section> : null}
+          {!loaded ? (
+            <div className="flex justify-center py-10" role="status">
+              <Spinner label="Carregando a conta" className="h-8 w-8 text-brand-cta" />
+            </div>
+          ) : null}
+          {loaded && user && editing ? (
+            <ActionForm className="space-y-4" onSubmit={onSave}>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label className={moduleLabelClass} htmlFor="account-name">Nome</Label>
+                  <Input id="account-name" className={moduleFieldClass} value={name} onChange={(event) => setName(event.target.value)} required />
+                </div>
+                <div className="space-y-2">
+                  <Label className={moduleLabelClass} htmlFor="account-email">E-mail</Label>
+                  <Input id="account-email" className={moduleFieldClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+                </div>
+              </div>
+              <AccountFact icon={IdCard} label="CPF" value={shown(formatCpf(user.cpf || ""))} />
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  className={cn(moduleQuietClass, "h-11 px-4")}
+                  onClick={() => {
+                    setName(user.full_name || "")
+                    setEmail(user.email || "")
+                    setEditing(false)
+                  }}
+                >
+                  <X className="h-4 w-4" />
+                  Cancelar
+                </Button>
+                <Button type="submit" className={modulePrimaryClass}>
+                  <Save className="h-4 w-4" />
+                  Salvar
+                </Button>
+              </div>
+            </ActionForm>
+          ) : null}
+          {loaded && user && !editing ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <AccountFact icon={User} label="Nome" value={shown(user.full_name)} />
+              <AccountFact icon={Mail} label="E-mail" value={shown(user.email)} wrap />
+              <AccountFact icon={IdCard} label="CPF" value={shown(formatCpf(user.cpf || ""))} />
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {accountAdmin ? <section className={cn(moduleCardClass, "space-y-4")}>
+      <section className={cn(moduleCardClass, "space-y-4")}>
+        <div className="flex items-center gap-3">
+          <IconTile icon={KeyRound} />
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-ui-ink">Segurança</h2>
+            <p className="text-sm text-ui-slate">Gerencie a senha de acesso à sua conta.</p>
+          </div>
+        </div>
+        <SettingsLink to="/change-password" icon={KeyRound} title="Trocar senha" />
+      </section>
+
+      {accountAdmin ? (
+        <section className={cn(moduleCardClass, "space-y-4")}>
           <div className="flex items-center gap-3">
             <IconTile icon={Mail} />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <h2 className="text-lg font-semibold text-ui-ink">Verificação de e-mail</h2>
                 {loaded && user ? (
                   <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", verified ? "bg-brand-tint text-brand-cta" : "bg-ui-paper text-ui-slate")}>
@@ -213,65 +264,34 @@ export function SettingsPage() {
               <Spinner label="Carregando a verificação" className="h-8 w-8 text-brand-cta" />
             </div>
           ) : user ? (
-            <>
-              <ActionForm className="space-y-3" onSubmit={onResend}>
-                <div className="space-y-2">
-                  <Label className={moduleLabelClass} htmlFor="email">E-mail</Label>
-                  <Input id="email" className={cn(moduleFieldClass, "h-[46px]")} type="email" value={resendEmail} onChange={(event) => setResendEmail(event.target.value)} required />
-                </div>
-                {message ? <p className="text-sm text-brand-cta" role="status">{message}</p> : null}
-                <div className="flex justify-end">
-                  <Button type="submit" className={cn(moduleQuietClass, "h-11 px-4")}>
-                    <Send className="h-4 w-4" />
-                    Reenviar
-                  </Button>
-                </div>
-              </ActionForm>
-            </>
+            <ActionForm className="space-y-3" onSubmit={onResend}>
+              <div className="space-y-2">
+                <Label className={moduleLabelClass} htmlFor="email">E-mail</Label>
+                <Input id="email" className={cn(moduleFieldClass, "h-[46px]")} type="email" value={resendEmail} onChange={(event) => setResendEmail(event.target.value)} required />
+              </div>
+              <div className="flex justify-end">
+                <Button type="submit" className={cn(moduleQuietClass, "h-11 px-4")}>
+                  <Send className="h-4 w-4" />
+                  Reenviar
+                </Button>
+              </div>
+            </ActionForm>
           ) : null}
-        </section> : null}
-
-        <section className={cn(moduleCardClass, "space-y-4")}>
-          <div className="flex items-center gap-3">
-            <IconTile icon={KeyRound} />
-            <h2 className="text-lg font-semibold text-ui-ink">Segurança</h2>
-          </div>
-          <p className="text-sm leading-6 text-ui-slate">Gerencie a senha de acesso à sua conta.</p>
-          <Link
-            to="/change-password"
-            className="group flex min-h-16 items-center gap-3 rounded-xl border border-ui-line bg-white px-4 py-3 shadow-[0_4px_12px_rgb(var(--ui-shadow)/0.035)] transition-[border-color,box-shadow] duration-200 hover:border-ui-slate-faint hover:shadow-[0_8px_20px_rgb(var(--ui-shadow)/0.075)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cta/30 motion-reduce:transition-none"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-cta/10 text-brand-cta" aria-hidden>
-              <KeyRound className="h-4 w-4" strokeWidth={1.75} />
-            </span>
-            <span className="min-w-0 flex-1 text-sm font-semibold text-ui-ink">Trocar senha</span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-ui-slate transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" aria-hidden />
-          </Link>
         </section>
-      </div>
+      ) : null}
 
       <section className={cn(moduleCardClass, "space-y-4")}>
-        <h2 className="text-lg font-semibold text-ui-ink">Gerenciamento do sistema</h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {links.map((item) => {
-            const Icon = item.icon
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="group flex min-h-16 items-center gap-3 rounded-xl border border-ui-line bg-white px-4 py-3 shadow-[0_4px_12px_rgb(var(--ui-shadow)/0.035)] transition-[border-color,box-shadow] duration-200 hover:border-ui-slate-faint hover:shadow-[0_8px_20px_rgb(var(--ui-shadow)/0.075)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cta/30 motion-reduce:transition-none"
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-cta/10 text-brand-cta" aria-hidden>
-                  <Icon className="h-5 w-5" strokeWidth={1.75} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold text-ui-ink">{item.title}</span>
-                  <span className="mt-0.5 block text-sm text-ui-slate">{item.text}</span>
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-ui-slate transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" aria-hidden />
-              </Link>
-            )
-          })}
+        <div className="flex items-center gap-3">
+          <IconTile icon={Layers} />
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-ui-ink">Gerenciamento do sistema</h2>
+            <p className="text-sm text-ui-slate">Atalhos para as configurações gerais.</p>
+          </div>
+        </div>
+        <div className={cn("grid gap-3", links.length > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1")}>
+          {links.map((item) => (
+            <SettingsLink key={item.to} to={item.to} icon={item.icon} title={item.title} text={item.text} />
+          ))}
         </div>
       </section>
     </div>

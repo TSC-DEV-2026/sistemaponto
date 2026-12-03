@@ -1,8 +1,9 @@
 import { useContext, useEffect, useState } from "react"
-import { CircleCheck, Clock, Layers, Minus, Pencil, Plus, Scale, Trash2, X } from "lucide-react"
+import { CircleCheck, Clock, Layers, Minus, Pencil, Plus, Scale, Trash2 } from "lucide-react"
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom"
 
 import { ActionTip } from "@/components/ui/action-tip"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { DatePickerField } from "@/components/ui/date-picker-field"
 import { BackLink } from "@/components/ui/back-link"
 import { Button } from "@/components/ui/button"
@@ -13,7 +14,7 @@ import { ListPlaceholder } from "@/components/ui/list-placeholder"
 import { cn } from "@/utils/cn"
 import { ListPager, usePagedList } from "@/components/workforce/list-controls"
 import { EmployeeCombobox } from "@/components/workforce/employee-combobox"
-import { moduleCardClass, moduleDangerClass, moduleDangerIconClass, moduleFieldClass, moduleIconClass, moduleLabelClass, modulePrimaryClass, moduleQuietClass, moduleTextClass } from "@/components/workforce/module-visual"
+import { moduleCardClass, moduleDangerIconClass, moduleFieldClass, moduleIconClass, moduleLabelClass, modulePrimaryClass, moduleQuietClass, moduleTextClass } from "@/components/workforce/module-visual"
 import { BankBalance } from "@/components/workforce/HourBankPanel"
 import { PunchCorrectionForm } from "@/components/workforce/PunchDay"
 import { CalculationsPanel } from "@/components/workforce/TimeResultsPanel"
@@ -58,8 +59,7 @@ function BankScheduleList() {
   const [employeeId, setEmployeeId] = useState("")
   const [kind, setKind] = useState("")
   const [balance, setBalance] = useState<HourBank | null>(null)
-  const [pendingId, setPendingId] = useState<number | null>(null)
-  const [removing, setRemoving] = useState(false)
+  const [pending, setPending] = useState<{ id: number; summary: string } | null>(null)
   const entries = usePagedList<HourBankEntry>("/hour-bank-entries", {
     ...(employeeId ? { employee_id: Number(employeeId) } : {}),
     ...(kind ? { kind } : {}),
@@ -106,16 +106,15 @@ function BankScheduleList() {
     return String(id)
   }
 
-  async function removeEntry(id: number) {
-    setRemoving(true)
+  async function removeEntry() {
+    if (!pending) return
     try {
-      await removeRecord("/hour-bank-entries", id)
+      await removeRecord("/hour-bank-entries", pending.id)
     } catch {
       // O interceptor já avisou o erro.
-      setRemoving(false)
       return
     }
-    setPendingId(null)
+    setPending(null)
     entries.reload()
     try {
       if (employeeId) {
@@ -124,8 +123,6 @@ function BankScheduleList() {
       }
     } catch (caught: unknown) {
       toastError(caught instanceof Error ? caught.message : "Não foi possível consultar o saldo.")
-    } finally {
-      setRemoving(false)
     }
   }
 
@@ -198,33 +195,20 @@ function BankScheduleList() {
                   ) : null}
                 </div>
                 {canLaunch ? (
-                  pendingId === item.id ? (
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Button type="button" className={moduleDangerClass} disabled={removing} onClick={() => removeEntry(item.id)}>
-                        <Trash2 className="h-4 w-4" />
-                        Excluir
+                  <div className="flex shrink-0 gap-1.5">
+                    <ActionTip label="Editar">
+                      <Button asChild variant="outline" className={moduleIconClass}>
+                        <Link to={`/hour-bank-entries/${item.id}/edit`} aria-label={`Editar lançamento de ${person}`}>
+                          <Pencil className="h-4 w-4" strokeWidth={1.75} />
+                        </Link>
                       </Button>
-                      <Button type="button" variant="outline" className={moduleQuietClass} disabled={removing} onClick={() => setPendingId(null)}>
-                        <X className="h-4 w-4" />
-                        Cancelar
+                    </ActionTip>
+                    <ActionTip label="Excluir">
+                      <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir lançamento de ${person}`} onClick={() => setPending({ id: item.id, summary })}>
+                        <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                       </Button>
-                    </div>
-                  ) : (
-                    <div className="flex shrink-0 gap-1.5">
-                      <ActionTip label="Editar">
-                        <Button asChild variant="outline" className={moduleIconClass}>
-                          <Link to={`/hour-bank-entries/${item.id}/edit`} aria-label={`Editar lançamento de ${person}`}>
-                            <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                          </Link>
-                        </Button>
-                      </ActionTip>
-                      <ActionTip label="Excluir">
-                        <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir lançamento de ${person}`} onClick={() => setPendingId(item.id)}>
-                          <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-                        </Button>
-                      </ActionTip>
-                    </div>
-                  )
+                    </ActionTip>
+                  </div>
                 ) : null}
               </li>
             )
@@ -236,6 +220,14 @@ function BankScheduleList() {
           <ListPager page={entries.page} pageSize={entries.pageSize} total={entries.total} onPage={entries.setPage} onPageSize={entries.setPageSize} tone="module" />
         </div>
       ) : null}
+      <ConfirmDeleteDialog
+        open={pending !== null}
+        title="Excluir este lançamento?"
+        description="Este lançamento sai do banco de horas."
+        detail={pending?.summary}
+        onClose={() => setPending(null)}
+        onConfirm={removeEntry}
+      />
     </section>
   )
 }

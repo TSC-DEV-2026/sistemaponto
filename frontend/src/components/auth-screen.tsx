@@ -29,7 +29,7 @@ export const authButtonClass =
   "mt-6 h-[50px] w-full rounded-[10px] bg-brand-auth text-[15px] font-semibold text-white shadow-[0_8px_16px_rgb(var(--brand-auth)/0.16),0_14px_28px_rgb(var(--brand-auth)/0.10)] transition-[background-color,box-shadow] duration-[160ms] ease-[ease] hover:bg-brand-auth-hover hover:shadow-[0_10px_22px_rgb(var(--brand-auth)/0.22),0_16px_30px_rgb(var(--brand-auth)/0.12)] active:bg-brand-auth-active disabled:bg-brand-line disabled:text-brand-placeholder disabled:opacity-100 disabled:shadow-none"
 
 const passwordEyeClass =
-  "[&_button]:text-ui-slate-soft [&_button:hover]:text-ui-slate [&_button_svg]:h-[18px] [&_button_svg]:w-[18px] [&_button_svg]:stroke-[1.75] [&_button:focus-visible]:rounded-md [&_button:focus-visible]:outline-none [&_button:focus-visible]:ring-2 [&_button:focus-visible]:ring-[rgb(124_207_18/0.35)]"
+  "[&_button]:text-ui-slate-soft [&_button:hover]:text-ui-slate [&_button_svg]:h-[18px] [&_button_svg]:w-[18px] [&_button_svg]:stroke-[1.75] [&_button:focus-visible]:rounded-md [&_button:focus-visible]:outline-none [&_button:focus-visible]:ring-2 [&_button:focus-visible]:ring-[rgb(var(--brand-cta)/0.35)]"
 
 export function authInputClass(password = false) {
   return cn(

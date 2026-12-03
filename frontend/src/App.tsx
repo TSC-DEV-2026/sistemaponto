@@ -1,12 +1,14 @@
-import { lazy, Suspense, type ReactElement, type ReactNode } from "react"
+import { lazy, Suspense, useEffect, type ReactElement, type ReactNode } from "react"
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useParams } from "react-router-dom"
 
 import { legacyPath } from "@/route-slugs"
 
 import { AppShell } from "@/components/layouts/AppShell"
+import { BootScreen } from "@/components/ui/boot-screen"
 import { Toaster } from "@/components/ui/toaster"
 import { PrivateRoute } from "@/components/PrivateRoute"
 import { TenantRoute } from "@/components/TenantRoute"
+import { hideBoot, useBootSession } from "@/hooks/useSession"
 import { ChangePasswordPage } from "@/pages/ChangePasswordPage"
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage"
 import { HomePage } from "@/pages/HomePage"
@@ -23,7 +25,6 @@ import { TenantDetailPage } from "@/pages/TenantDetailPage"
 import { TenantFormPage } from "@/pages/TenantFormPage"
 import { TenantsPage } from "@/pages/TenantsPage"
 import { VerifyEmailPage } from "@/pages/VerifyEmailPage"
-
 const ApuracaoDayPage = lazy(() => import("@/pages/workforce/ApuracaoDayPage").then((m) => ({ default: m.ApuracaoDayPage })))
 const BulkChangesPage = lazy(() => import("@/pages/workforce/BulkChangesPage").then((m) => ({ default: m.BulkChangesPage })))
 const ClockDevicesPage = lazy(() => import("@/pages/workforce/ClockDevicesPage").then((m) => ({ default: m.ClockDevicesPage })))
@@ -45,12 +46,14 @@ const OccurrencesPage = lazy(() => import("@/pages/workforce/OccurrencePages").t
 const OccurrenceEntryPage = lazy(() => import("@/pages/workforce/OccurrencePages").then((m) => ({ default: m.OccurrenceEntryPage })))
 const OccurrenceRecordPage = lazy(() => import("@/pages/workforce/OccurrencePages").then((m) => ({ default: m.OccurrenceRecordPage })))
 const PeoplePage = lazy(() => import("@/pages/workforce/PeoplePage").then((m) => ({ default: m.PeoplePage })))
+const MyPunchesPage = lazy(() => import("@/pages/workforce/MyPointPages").then((m) => ({ default: m.MyPunchesPage })))
+const MyHourBankPage = lazy(() => import("@/pages/workforce/MyPointPages").then((m) => ({ default: m.MyHourBankPage })))
 const ClosingFormPage = lazy(() => import("@/pages/workforce/ClosingFormPage").then((m) => ({ default: m.ClosingFormPage })))
 const ClosingResultPage = lazy(() => import("@/pages/workforce/ClosingResultPage").then((m) => ({ default: m.ClosingResultPage })))
 const RequestFormPage = lazy(() => import("@/pages/workforce/RequestFormPage").then((m) => ({ default: m.RequestFormPage })))
 
 function LazyPage({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<div className="px-6 py-8 text-sm text-brand-quiet">Carregando…</div>}>{children}</Suspense>
+  return <Suspense fallback={<BootScreen label="Carregando" embedded />}>{children}</Suspense>
 }
 
 function lazyElement(node: ReactElement) {
@@ -70,8 +73,22 @@ function LegacyRouteRedirect() {
 }
 
 function RootLayout() {
+  useBootSession()
+  const location = useLocation()
+  const publicPath =
+    location.pathname === "/login" ||
+    location.pathname === "/register" ||
+    location.pathname === "/forgot-password" ||
+    location.pathname === "/reset-password" ||
+    location.pathname.startsWith("/verify-email")
+
+  useEffect(() => {
+    if (publicPath) hideBoot()
+  }, [publicPath])
+
   return <Outlet />
 }
+
 
 const router = createBrowserRouter([
   {
@@ -93,6 +110,8 @@ const router = createBrowserRouter([
                 element: <AppShell />,
                 children: [
                   { path: "/", element: <HomePage /> },
+                  { path: "/my-punches", element: lazyElement(<MyPunchesPage />) },
+                  { path: "/my-hour-bank", element: lazyElement(<MyHourBankPage />) },
                   { path: "/plan", element: <PlanPage /> },
                   { path: "/settings", element: <SettingsPage /> },
                   { path: "/memberships", element: <MembershipsPage /> },

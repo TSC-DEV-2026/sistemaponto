@@ -4,8 +4,52 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>sistemaponto</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #f8fafc;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #f8fafc;
+        color: #64748b;
+        font: 500 14px/1.4 system-ui, sans-serif;
+      }
+      #boot[hidden] {
+        display: none;
+      }
+      #boot span {
+        width: 2rem;
+        height: 2rem;
+        border: 2px solid #dbe4f0;
+        border-top-color: #084d6e;
+        border-radius: 9999px;
+        animation: boot-spin 0.8s linear infinite;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot span {
+          animation: none;
+        }
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="boot" aria-live="polite" aria-busy="true">
+      <div style="display:grid;gap:0.75rem;justify-items:center">
+        <span aria-hidden="true"></span>
+        <p style="margin:0">Carregando…</p>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

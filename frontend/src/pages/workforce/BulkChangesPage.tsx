@@ -37,7 +37,7 @@ import { OrganizationFilterFields, useOrganizationFilters } from "@/components/w
 import { createRecord, listRecords, type Employee, type NamedRecord } from "@/services/workforce.service"
 import { canOperate } from "@/navigation"
 import { useAuthStore } from "@/store/auth.store"
-import { toastError } from "@/store/toast.store"
+import { toastError, toastWarning } from "@/store/toast.store"
 import { cn } from "@/utils/cn"
 import { isoWeekday } from "@/pages/workforce/journey"
 import { conceptIcon } from "@/utils/concept-icons"
@@ -759,7 +759,10 @@ export function BulkChangesPage() {
           expanded={expanded}
           onToggle={(id) => setExpanded((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))}
           onBack={() => setScreen("home")}
-          onRun={() => setConfirming(true)}
+          onRun={() => {
+            toastWarning("Cada regra é gravada na hora. Se uma falhar, as anteriores desta execução permanecem salvas e as seguintes ficam na lista.")
+            setConfirming(true)
+          }}
         />
       ) : null}
       {screen === "done" && result ? (
@@ -802,7 +805,7 @@ export function BulkChangesPage() {
         title="Confirmar execução das alterações?"
         text={`Você está prestes a executar ${rules.length === 1 ? "1 regra" : `${rules.length} regras`} que afetam ${peopleCount(distinctPeople)}.`}
         lines={rules.map(ruleLine)}
-        notice="Cada regra é gravada na hora. Se uma falhar, as anteriores desta execução permanecem salvas e as seguintes ficam na lista."
+        notice=""
         confirmLabel="Confirmar e executar"
         onClose={() => setConfirming(false)}
         onConfirm={confirmRun}
@@ -956,10 +959,6 @@ function RulesHome({
             )
           })}
         </ul>
-        <p className="mt-4 flex gap-2 rounded-xl bg-brand-tint px-4 py-3 text-sm leading-6 text-brand-nav">
-          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>Você pode adicionar quantas regras forem necessárias antes de executar. Cada regra é gravada na hora.</span>
-        </p>
         <div className="mt-5 flex justify-end">
           <Button type="button" className={modulePrimaryClass} onClick={onReview}>
             <ListChecks className="h-4 w-4" />
@@ -1074,7 +1073,6 @@ function ReviewScreen({
           )
         })}
       </ul>
-      <p className="rounded-xl border border-warn-glow bg-warn-wash px-4 py-3 text-sm text-warn-ink">Cada regra é gravada na hora. Se uma falhar, as anteriores desta execução permanecem salvas e as seguintes ficam na lista. Dentro de uma regra, se uma pessoa falhar, ninguém daquela regra é salvo.</p>
       <div className="flex justify-end">
         <Button type="button" className={modulePrimaryClass} onClick={onRun}>
           <Play className="h-4 w-4" />
