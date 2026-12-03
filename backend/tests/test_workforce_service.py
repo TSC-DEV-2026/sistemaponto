@@ -4516,6 +4516,8 @@ def test_codigo_referencia_unico_e_busca():
     assert repeated.value.status_code == 409
     second = workforce.create_named(Job, admin(), {"name": "Auxiliar", "codigo_referencia": "  "})
     assert second.codigo_referencia is None
+    third = workforce.create_named(Job, admin(), {"name": "Aprendiz", "codigo_referencia": None})
+    assert third.codigo_referencia is None
     listed, total = workforce.list_named(Job, admin(), 1, 20, {"q": "OP-01"})
     assert total == 1
     assert listed[0].id == first.id

@@ -222,13 +222,13 @@ export function AppHeader() {
                   Senha
                 </Link>
                 <div className="mx-2 my-1 h-px bg-ui-line-hair" />
-                <button role="menuitem" type="button" className="profile-item profile-item-danger flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[13px]" onClick={() => void sair()}>
-                  <LogOut className="profile-item-icon h-[17px] w-[17px] shrink-0" strokeWidth={1.75} />
-                  Sair
-                </button>
                 <button role="menuitem" type="button" className="profile-item profile-item-danger flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[13px]" onClick={() => void sairTodos()}>
                   <LogOut className="profile-item-icon h-[17px] w-[17px] shrink-0" strokeWidth={1.75} />
                   Sair de todos os dispositivos
+                </button>
+                <button role="menuitem" type="button" className="profile-item profile-item-danger flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[13px]" onClick={() => void sair()}>
+                  <LogOut className="profile-item-icon h-[17px] w-[17px] shrink-0" strokeWidth={1.75} />
+                  Sair
                 </button>
               </div>
             ) : null}
