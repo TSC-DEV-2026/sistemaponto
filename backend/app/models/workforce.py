@@ -24,7 +24,10 @@ def _tenant():
 
 class Job(Base):
     __tablename__ = "jobs"
-    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_job_tenant_name"),)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_job_tenant_name"),
+        Index("ix_jobs_codigo_referencia", "tenant_id", "codigo_referencia", unique=True),
+    )
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id = _tenant()
@@ -34,7 +37,10 @@ class Job(Base):
 
 class Category(Base):
     __tablename__ = "categories"
-    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_category_tenant_name"),)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_category_tenant_name"),
+        Index("ix_categories_codigo_referencia", "tenant_id", "codigo_referencia", unique=True),
+    )
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id = _tenant()
@@ -44,7 +50,10 @@ class Category(Base):
 
 class CategoryValue(Base):
     __tablename__ = "category_values"
-    __table_args__ = (UniqueConstraint("category_id", "name", name="uq_category_value_name"),)
+    __table_args__ = (
+        UniqueConstraint("category_id", "name", name="uq_category_value_name"),
+        Index("ix_category_values_codigo_referencia", "category_id", "codigo_referencia", unique=True),
+    )
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id = _tenant()
@@ -55,7 +64,10 @@ class CategoryValue(Base):
 
 class Unit(Base):
     __tablename__ = "units"
-    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_unit_tenant_name"),)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_unit_tenant_name"),
+        Index("ix_units_codigo_referencia", "tenant_id", "codigo_referencia", unique=True),
+    )
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id = _tenant()
@@ -65,7 +77,10 @@ class Unit(Base):
 
 class Team(Base):
     __tablename__ = "teams"
-    __table_args__ = (UniqueConstraint("tenant_id", "unit_id", "name", name="uq_team_unit_name"),)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "unit_id", "name", name="uq_team_unit_name"),
+        Index("ix_teams_codigo_referencia", "tenant_id", "codigo_referencia", unique=True),
+    )
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id = _tenant()
@@ -76,7 +91,10 @@ class Team(Base):
 
 class Journey(Base):
     __tablename__ = "journeys"
-    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_journey_tenant_name"),)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_journey_tenant_name"),
+        Index("ix_journeys_codigo_referencia", "tenant_id", "codigo_referencia", unique=True),
+    )
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id = _tenant()
@@ -127,7 +145,10 @@ class JourneySpan(Base):
 
 class Norm(Base):
     __tablename__ = "norms"
-    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_norm_tenant_name"),)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "name", name="uq_norm_tenant_name"),
+        Index("ix_norms_codigo_referencia", "tenant_id", "codigo_referencia", unique=True),
+    )
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id = _tenant()
@@ -157,7 +178,10 @@ class Holiday(Base):
 
 class Reason(Base):
     __tablename__ = "reasons"
-    __table_args__ = (UniqueConstraint("tenant_id", "kind", "name", name="uq_reason_kind_name"),)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "kind", "name", name="uq_reason_kind_name"),
+        Index("ix_reasons_codigo_referencia", "tenant_id", "codigo_referencia", unique=True),
+    )
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id = _tenant()
