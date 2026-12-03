@@ -4,7 +4,7 @@ export type JourneyKind = "programada" | "carga" | "livre"
 
 export type JourneySpan = { starts_at: string; ends_at: string }
 
-export type JourneyDay = { off: boolean; spans: JourneySpan[] }
+export type JourneyDay = { position?: number; off: boolean; spans: JourneySpan[] }
 
 export const journeyKinds: { id: JourneyKind; label: string; lead: string }[] = [
   { id: "programada", label: "Programada", lead: "Uma sequência de dias de trabalho e folga. Ela se repete." },
@@ -54,6 +54,39 @@ export function isoWeekday(value: string) {
   if (!year || !month || !day) return 1
   const weekday = new Date(year, month - 1, day).getDay()
   return weekday === 0 ? 7 : weekday
+}
+
+export function cyclePosition(day: string, anchor: string, startDay: number, length: number) {
+  if (length < 1) return 1
+  const [year, month, date] = day.split("-").map(Number)
+  const [anchorYear, anchorMonth, anchorDate] = anchor.split("-").map(Number)
+  if (!year || !month || !date || !anchorYear || !anchorMonth || !anchorDate) return 1
+  const current = Date.UTC(year, month - 1, date)
+  const from = Date.UTC(anchorYear, anchorMonth - 1, anchorDate)
+  const offset = Math.floor((current - from) / 86_400_000)
+  return (((startDay - 1 + offset) % length) + length) % length + 1
+}
+
+export function expectedClocksForDay(input: {
+  day: string
+  kind?: string | null
+  days?: JourneyDay[] | null
+  validFrom?: string | null
+  cycleDay?: number | null
+}) {
+  if ((input.kind || "programada") !== "programada") return []
+  const days = input.days || []
+  if (days.length === 0 || !input.day || !input.validFrom) return []
+  const startDay = input.cycleDay && input.cycleDay >= 1 ? input.cycleDay : isoWeekday(input.validFrom)
+  const position = cyclePosition(input.day, input.validFrom, startDay, days.length)
+  const chosen = days.find((item) => (item.position ?? 0) === position) || days[position - 1]
+  if (!chosen || chosen.off || chosen.spans.length === 0) return []
+  const clocks: string[] = []
+  for (const span of chosen.spans) {
+    if (span.starts_at) clocks.push(span.starts_at.slice(0, 5))
+    if (span.ends_at) clocks.push(span.ends_at.slice(0, 5))
+  }
+  return clocks
 }
 
 export function resultNote(kind?: string | null) {

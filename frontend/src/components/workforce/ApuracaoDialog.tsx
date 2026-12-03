@@ -8,7 +8,7 @@ import { SiteSelect } from "@/components/ui/site-select"
 import { Spinner } from "@/components/ui/spinner"
 import { SlidingHighlight } from "@/components/ui/sliding-highlight"
 import { ApuracaoDayDetails } from "@/components/workforce/apuracao-day"
-import { PunchCorrectionForm } from "@/components/workforce/PunchDay"
+import { PunchCorrectionForm, punchesOnDay } from "@/components/workforce/PunchDay"
 import { moduleLabelClass, modulePrimaryClass, moduleQuietClass, moduleTextClass } from "@/components/workforce/module-visual"
 import { DocumentLink, emptyTimeOff, TimeOffFields, timeOffBody, type TimeOffDraft } from "@/components/workforce/TimeOffFields"
 import { createRecord, listRecords, uploadCertificatePhoto, type NamedRecord, type Punch, type TimeResult } from "@/services/workforce.service"
@@ -34,25 +34,6 @@ const detailTabs = [
   { id: "punches", label: "Ponto" },
   { id: "hours", label: "Demonstrativo" },
 ] as const
-
-async function punchesOnDay(employeeId: number, day: string) {
-  const found: Punch[] = []
-  let page = 1
-  for (;;) {
-    const result = await listRecords<Punch>("/punches", {
-      employee_id: employeeId,
-      starts_on: day,
-      ends_on: day,
-      page,
-      limit: 100,
-      fields: "id,employee_id,occurred_at,source,valid,reason_id,note,voided_at,channel,created_at",
-    })
-    found.push(...result.items)
-    if (result.items.length === 0 || page * 100 >= result.total || page >= 8) break
-    page += 1
-  }
-  return found.sort((left, right) => left.occurred_at.localeCompare(right.occurred_at))
-}
 
 const adjustmentSources = new Set(["manual", "approved_request"])
 
@@ -106,7 +87,7 @@ function DayPunches({ employeeId, day, locked, onRestored }: { employeeId: numbe
   useEffect(() => {
     if (!items || !adjusted || warned.current) return
     warned.current = true
-    toastWarning(`Este dia foi ajustado. As marcações abaixo substituem o que a pessoa registrou.${reason ? ` Motivo: ${reason}.` : ""}`)
+    toastWarning(`Este dia foi corrigido. As marcações abaixo substituem o que a pessoa registrou.${reason ? ` Motivo: ${reason}.` : ""}`)
   }, [items, adjusted, reason])
 
   async function undo() {
@@ -135,7 +116,7 @@ function DayPunches({ employeeId, day, locked, onRestored }: { employeeId: numbe
         <div className="flex justify-end">
           <Button type="button" variant="outline" className={cn(moduleQuietClass, "h-10 shrink-0")} disabled={restoring || locked} onClick={() => void undo()}>
             {restoring ? <Spinner className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
-            Desfazer ajuste
+            Desfazer correção
           </Button>
         </div>
       ) : null}

@@ -1439,7 +1439,7 @@ def test_nova_correcao_substitui_a_anterior_e_desfazer_volta_ao_original():
     assert all(row.valid is False for row in later["punches"])
     with pytest.raises(AppError) as again:
         workforce.restore_punches(admin(), {"employee_id": person["id"], "day": date(2026, 10, 6)})
-    assert again.value.message == "Não há ajuste para desfazer"
+    assert again.value.message == "Não há correção para desfazer"
 
 
 def test_periodo_fechado_bloqueia_ajuste_e_correcao():
@@ -3240,7 +3240,7 @@ def test_relatorios_sao_historicos_e_o_dashboard_continua_operacional():
     managed = workforce.report(admin(), "management", start, end, None, 1, 10)
     titles = {row["title"] for row in managed["items"]}
     assert "Fechamento" in titles
-    assert "Solicitação de ajuste" in titles
+    assert "Solicitação de correção" in titles
     assert any(row["detail"].startswith("em conferência") for row in managed["items"])
     visible = workforce.report(scope(8, "manager"), "punch", start, end, None, 1, 50)
     seen = {row["employee_id"] for row in visible["items"]}

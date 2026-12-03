@@ -24,7 +24,7 @@ export function requestStatusClass(status: string) {
 }
 
 export const requestKindLabel: Record<string, string> = {
-  adjustment: "Ajuste",
+  adjustment: "Correção",
   allowance: "Abono",
   certificate: "Atestado",
   leave: "Afastamento",
@@ -69,7 +69,7 @@ export function isLeaveKind(kind: string) {
 }
 
 export const occurrenceKindLabel: Record<string, string> = {
-  adjustment: "Ajuste de ponto",
+  adjustment: "Correção de ponto",
   punch_entry: "Lançamento de marcação",
   absences: "Falta",
   certificates: "Atestado",
@@ -91,7 +91,7 @@ export const occurrenceTabLabel: Record<string, string> = {
 }
 
 export const occurrenceNewLabel: Record<string, string> = {
-  adjustment: "Novo ajuste",
+  adjustment: "Nova correção",
   punch_entry: "Novo lançamento",
   absences: "Nova falta",
   certificates: "Novo atestado",

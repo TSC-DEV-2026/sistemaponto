@@ -95,7 +95,7 @@ export const navGroups: NavGroup[] = [
         lead: "Caixa de entrada. Uma solicitação pendente não altera o ponto.",
         sections: [
           { title: "Todas", text: "0" },
-          { title: "Pendentes", text: "0 ajustes, 0 abonos, 0 atestados." },
+          { title: "Pendentes", text: "0 correções, 0 abonos, 0 atestados." },
           { title: "Aprovadas", text: "0" },
           { title: "Recusadas", text: "0" },
           { title: "Canceladas", text: "0" },
@@ -137,7 +137,7 @@ export const navGroups: NavGroup[] = [
         lead: "Caixa de entrada. Uma solicitação pendente não altera o ponto.",
         sections: [
           { title: "Todas", text: "0" },
-          { title: "Pendentes", text: "0 ajustes, 0 abonos, 0 atestados." },
+          { title: "Pendentes", text: "0 correções, 0 abonos, 0 atestados." },
           { title: "Aprovadas", text: "0" },
           { title: "Recusadas", text: "0" },
           { title: "Canceladas", text: "0" },

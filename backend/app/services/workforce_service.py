@@ -1244,7 +1244,7 @@ class WorkforceService:
         rows = self.repo.punches_between(scope.tenant_id, employee.id, start, end)
         current = [row for row in rows if row.valid and row.source in ADJUSTMENT_SOURCES]
         if not current:
-            raise AppError(409, "Não há ajuste para desfazer")
+            raise AppError(409, "Não há correção para desfazer")
         voided_at = self.clock()
         for row in current:
             row.valid = False
@@ -1259,7 +1259,7 @@ class WorkforceService:
             self.repo.add(row)
             restored.append(row)
         subject_id = restored[0].id if restored else current[0].id
-        self._audit(scope, employee.id, "punch_restore", subject_id, "ajuste", "original", day)
+        self._audit(scope, employee.id, "punch_restore", subject_id, "correção", "original", day)
         return {"employee_id": employee.id, "day": day, "punches": restored}
 
     def refuse_punch_change(self, scope: Scope, row_id: int) -> None:
@@ -1402,7 +1402,7 @@ class WorkforceService:
             self._photo_key(scope, kind, data.get("photo_key"))
         else:
             if data.get("punches"):
-                raise AppError(400, "Marcações do dia só entram no ajuste")
+                raise AppError(400, "Marcações do dia só entram na correção")
             self._days_only(kind, data)
             start, end, starts_at, ends_at = self._span(data)
             self._assert_span_open(scope.tenant_id, start, end, employee.id)
