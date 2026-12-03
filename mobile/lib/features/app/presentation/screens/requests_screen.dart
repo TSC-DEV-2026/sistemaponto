@@ -162,7 +162,10 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${item['starts_on'] ?? ''} ${item['ends_on'] ?? ''}\n${item['note'] ?? ''}${moments.isEmpty ? '' : '\n$moments'}'
+                    '${[
+                      showDay('${item['starts_on'] ?? ''}'),
+                      if ('${item['ends_on'] ?? ''}' != '${item['starts_on'] ?? ''}') showDay('${item['ends_on'] ?? ''}'),
+                    ].where((value) => value.isNotEmpty).join(' – ')}\n${item['note'] ?? ''}${moments.isEmpty ? '' : '\n$moments'}'
                     '${decision.isEmpty ? '' : '\n$decision'}',
                   ),
                   if (photo is String && photo.isNotEmpty)

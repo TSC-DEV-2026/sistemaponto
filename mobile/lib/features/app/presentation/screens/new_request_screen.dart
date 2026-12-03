@@ -27,6 +27,7 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
   List<Map<String, dynamic>> _reasons = [];
   String? _error;
   String? _blocked;
+  int? _employeeId;
   String _kind = 'adjustment';
   String _span = 'day';
   String? _reasonId;
@@ -34,7 +35,7 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
   DateTime _end = DateTime.now();
   TimeOfDay _from = const TimeOfDay(hour: 8, minute: 0);
   TimeOfDay _until = const TimeOfDay(hour: 12, minute: 0);
-  final List<TimeOfDay> _marks = [const TimeOfDay(hour: 8, minute: 0)];
+  List<TimeOfDay> _marks = [];
   XFile? _photo;
 
   @override
@@ -75,11 +76,16 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
         setState(() => _blocked = 'Funcionário desligado.');
         return;
       }
+      final employeeId = rows.first['id'];
       final reasons = await _loadReasons();
       if (!mounted) {
         return;
       }
-      setState(() => _reasons = reasons);
+      setState(() {
+        _employeeId = employeeId is int ? employeeId : int.tryParse('$employeeId');
+        _reasons = reasons;
+      });
+      await _loadMarksForDay();
     } on ApiException catch (error) {
       if (mounted) {
         setState(() => _error = error.message);
@@ -99,6 +105,46 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
     return pageItems(page);
   }
 
+  Future<void> _loadMarksForDay() async {
+    final employeeId = _employeeId;
+    if (_kind != 'adjustment' || employeeId == null) {
+      return;
+    }
+    try {
+      final page = await ref.read(apiClientProvider).get(
+        '/api/v1/punches',
+        query: {
+          'employee_id': employeeId,
+          'starts_on': dayStamp(_start),
+          'ends_on': dayStamp(_start),
+          'valid': true,
+          'limit': 100,
+        },
+      );
+      if (!mounted) {
+        return;
+      }
+      final marks = <TimeOfDay>[];
+      for (final item in pageItems(page)) {
+        final when = DateTime.tryParse('${item['occurred_at']}');
+        if (when == null) {
+          continue;
+        }
+        final local = when.toLocal();
+        marks.add(TimeOfDay(hour: local.hour, minute: local.minute));
+      }
+      marks.sort((left, right) => left.hour * 60 + left.minute - (right.hour * 60 + right.minute));
+      setState(() => _marks = marks);
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(() {
+          _marks = [];
+          _error = error.message;
+        });
+      }
+    }
+  }
+
   Future<void> _changeKind(String kind) async {
     setState(() {
       _kind = kind;
@@ -108,11 +154,17 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
       _reasonId = null;
       _reasons = [];
       _error = null;
+      if (kind != 'adjustment') {
+        _marks = [];
+      }
     });
     try {
       final reasons = await _loadReasons();
       if (mounted) {
         setState(() => _reasons = reasons);
+      }
+      if (kind == 'adjustment') {
+        await _loadMarksForDay();
       }
     } on ApiException catch (error) {
       if (mounted) {
@@ -141,6 +193,9 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
         _end = picked;
       }
     });
+    if (start && _kind == 'adjustment') {
+      await _loadMarksForDay();
+    }
   }
 
   Future<void> _pickMark(int index) async {
@@ -238,7 +293,7 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
           if (_blocked != null)
             Text(_blocked!)
           else ...[
-            const Text('A solicitação pendente não altera o ponto. O ajuste pede as marcações do dia. No atestado, o CID pode ficar vazio. A foto é opcional.'),
+            const Text('A solicitação pendente não altera o ponto. A correção pede as marcações do dia. No atestado, o CID pode ficar vazio. A foto é opcional.'),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               initialValue: _kind,
@@ -261,24 +316,44 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
               ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(_kind == 'adjustment' ? 'Dia ${dayStamp(_start)}' : 'De ${dayStamp(_start)}'),
+              title: Text(_kind == 'adjustment' ? 'Dia ${showDay(dayStamp(_start))}' : 'De ${showDay(dayStamp(_start))}'),
               trailing: const Icon(LucideIcons.calendar),
               onTap: () => _pickDay(true),
             ),
             if (_kind == 'adjustment') ...[
+              if (_marks.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text('Nenhuma marcação neste dia. Inclua os horários que devem valer.'),
+                ),
               ..._marks.asMap().entries.map(
                 (entry) => ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text('Marcação ${entry.key + 1}: ${entry.value.format(context)}'),
-                  trailing: IconButton(
-                    onPressed: _marks.length == 1 ? null : () => setState(() => _marks.removeAt(entry.key)),
-                    icon: const Icon(LucideIcons.x),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_marks.length < 20)
+                        IconButton(
+                          tooltip: 'Incluir abaixo',
+                          onPressed: () => setState(() {
+                            _marks.insert(entry.key + 1, const TimeOfDay(hour: 12, minute: 0));
+                          }),
+                          icon: const Icon(LucideIcons.plus),
+                        ),
+                      IconButton(
+                        onPressed: () => setState(() => _marks.removeAt(entry.key)),
+                        icon: const Icon(LucideIcons.x),
+                      ),
+                    ],
                   ),
                   onTap: () => _pickMark(entry.key),
                 ),
               ),
               TextButton(
-                onPressed: _marks.length >= 20 ? null : () => setState(() => _marks.add(const TimeOfDay(hour: 18, minute: 0))),
+                onPressed: _marks.length >= 20
+                    ? null
+                    : () => setState(() => _marks.add(const TimeOfDay(hour: 18, minute: 0))),
                 child: const Text('Adicionar marcação'),
               ),
             ] else ...[
@@ -295,7 +370,7 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
               if (_span == 'days')
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('Até ${dayStamp(_end)}'),
+                  title: Text('Até ${showDay(dayStamp(_end))}'),
                   trailing: const Icon(LucideIcons.calendar),
                   onTap: () => _pickDay(false),
                 ),

@@ -14,7 +14,12 @@ String stampAt(DateTime day, int hour, int minute) {
 }
 
 String showDay(String? value) {
-  final parsed = DateTime.tryParse(value ?? '');
+  final text = (value ?? '').trim();
+  final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(text);
+  if (match != null) {
+    return '${match.group(3)}/${match.group(2)}/${match.group(1)}';
+  }
+  final parsed = DateTime.tryParse(text);
   if (parsed == null) {
     return '';
   }
@@ -64,7 +69,7 @@ String showMinutes(Object? value) {
 }
 
 const requestKindLabel = {
-  'adjustment': 'Ajuste',
+  'adjustment': 'Correção',
   'allowance': 'Abono',
   'certificate': 'Atestado',
   'leave': 'Afastamento',

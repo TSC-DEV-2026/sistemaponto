@@ -434,7 +434,7 @@ export function ClosingConfirmDialog({
           Fechar este período?
         </h2>
         <p id="closing-confirm-text" className="mt-2 text-sm leading-6 text-brand-quiet">
-          Depois de fechado, marcação, ajuste, ocorrência, vigência e banco ficam bloqueados para as pessoas deste fechamento até reabrir.
+          Depois de fechado, marcação, correção, ocorrência, vigência e banco ficam bloqueados para as pessoas deste fechamento até reabrir.
         </p>
         <p className="mt-4 rounded-xl bg-ui-line-muted px-4 py-3 text-sm font-semibold text-ui-ink">{period}</p>
         <div className="mt-6 flex flex-wrap justify-end gap-2">

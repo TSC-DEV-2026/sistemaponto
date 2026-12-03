@@ -202,7 +202,7 @@ const requestTabs = [
   {
     id: "approved",
     label: "Aprovada",
-    description: "Ajustes aplicados",
+    description: "Correções aplicadas",
     icon: CircleCheck,
     iconWrap: "bg-brand-cta/12 text-brand-cta",
     badge: "bg-brand-cta/12 text-brand-ink-strong",
@@ -1592,7 +1592,7 @@ function ClosingReasonDialog({
         </h2>
         <p className="mt-2 text-sm leading-6 text-brand-quiet">
           {reopening
-            ? "O período volta a aberto. Marcação, ajuste, ocorrência, vigência e banco podem ser lançados de novo. O arquivo fiscal deste período deixa de valer."
+            ? "O período volta a aberto. Marcação, correção, ocorrência, vigência e banco podem ser lançados de novo. O arquivo fiscal deste período deixa de valer."
             : "Os dias das pessoas voltam a aceitar lançamento. O arquivo fiscal deste período deixa de valer."}
         </p>
         <p className="mt-4 rounded-xl bg-ui-line-muted px-4 py-3 text-sm font-semibold text-ui-ink">{ask.period}</p>

@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label"
 import { SiteSelect } from "@/components/ui/site-select"
 import { TimePickerField } from "@/components/ui/time-picker-field"
 import { moduleDangerIconClass, moduleLabelClass, modulePrimaryClass, moduleQuietClass, moduleTextClass } from "@/components/workforce/module-visual"
-import { momentsOf } from "@/components/workforce/PunchDay"
+import { clocksFromPunches, momentsOf, punchesOnDay } from "@/components/workforce/PunchDay"
 import { CertificatePhotoField, emptyTimeOff, TimeOffFields, timeOffBody, type TimeOffDraft } from "@/components/workforce/TimeOffFields"
 import { createRecord, listRecords, uploadCertificatePhoto, type Employee, type NamedRecord } from "@/services/workforce.service"
 import { useAuthStore } from "@/store/auth.store"
@@ -40,10 +40,11 @@ export function RequestFormPage() {
   const personId = useAuthStore((state) => state.user?.person_id)
   const tenantId = useAuthStore((state) => state.activeTenant?.id)
   const [allowed, setAllowed] = useState(false)
+  const [employeeId, setEmployeeId] = useState<number | null>(null)
   const [reasons, setReasons] = useState<NamedRecord[]>([])
   const [flow, setFlow] = useState<"adjustment" | "absence">("adjustment")
   const [day, setDay] = useState("")
-  const [times, setTimes] = useState(["", ""])
+  const [times, setTimes] = useState<string[]>([])
   const [requestNote, setRequestNote] = useState("")
   const [reasonId, setReasonId] = useState("")
   const [offKind, setOffKind] = useState<(typeof manualTimeOffKinds)[number]>("allowance")
@@ -56,6 +57,7 @@ export function RequestFormPage() {
     let active = true
     if (!personId) {
       setAllowed(false)
+      setEmployeeId(null)
       toastWarning("Seu acesso não está ligado a um funcionário.")
       return
     }
@@ -65,23 +67,45 @@ export function RequestFormPage() {
         const employee = page.items[0]
         if (!employee) {
           setAllowed(false)
+          setEmployeeId(null)
           toastWarning("Seu acesso não está ligado a um funcionário.")
         } else if (employee.situation === "dismissed") {
           setAllowed(false)
+          setEmployeeId(null)
           toastWarning("Funcionário desligado.")
         } else {
           setAllowed(true)
+          setEmployeeId(employee.id)
         }
       })
       .catch((caught: unknown) => {
         if (!active) return
         setAllowed(false)
+        setEmployeeId(null)
         toastError(caught instanceof Error ? caught.message : "Não foi possível abrir a solicitação.")
       })
     return () => {
       active = false
     }
   }, [personId, tenantId])
+
+  useEffect(() => {
+    let active = true
+    if (!allowed || flow !== "adjustment" || !employeeId || !day) {
+      if (flow === "adjustment" && !day) setTimes([])
+      return
+    }
+    punchesOnDay(employeeId, day)
+      .then((rows) => {
+        if (active) setTimes(clocksFromPunches(rows))
+      })
+      .catch(() => {
+        if (active) setTimes([])
+      })
+    return () => {
+      active = false
+    }
+  }, [allowed, flow, employeeId, day])
 
   useEffect(() => {
     if (!allowed) return
@@ -169,6 +193,11 @@ export function RequestFormPage() {
     setTimes(times.map((item, position) => (position === index ? value : item)))
   }
 
+  function insertAfter(index: number) {
+    if (times.length >= 20) return
+    setTimes([...times.slice(0, index + 1), "", ...times.slice(index + 1)])
+  }
+
   return (
     <div className="w-full min-w-0 space-y-5">
       <BackLink to="/requests" appearance="detail" />
@@ -180,7 +209,7 @@ export function RequestFormPage() {
               <TypeChoice
                 selected={adjustment}
                 icon={Clock}
-                title="Ajuste de ponto"
+                title="Correção de ponto"
                 text="Para corrigir marcações de entrada, saída ou intervalos."
                 onSelect={() => setFlow("adjustment")}
               />
@@ -217,16 +246,22 @@ export function RequestFormPage() {
                               <div className="min-w-0 flex-1">
                                 <TimePickerField id={`request-time-${index}`} value={time} inputLabel={`Marcação ${index + 1}`} required={index === 0} onChange={(value) => changeTime(index, value)} />
                               </div>
-                              {times.length > 1 ? (
-                                <ActionTip label="Remover">
-                                  <Button type="button" variant="outline" className={cn(moduleDangerIconClass, "h-12 w-12")} aria-label="Remover" onClick={() => setTimes(times.filter((_, position) => position !== index))}>
-                                    <Trash2 className="h-4 w-4" />
+                              {times.length < 20 ? (
+                                <ActionTip label="Incluir abaixo">
+                                  <Button type="button" variant="outline" className={cn(moduleQuietClass, "h-12 w-12")} aria-label="Incluir marcação abaixo" onClick={() => insertAfter(index)}>
+                                    <Plus className="h-4 w-4" />
                                   </Button>
                                 </ActionTip>
                               ) : null}
+                              <ActionTip label="Remover">
+                                <Button type="button" variant="outline" className={cn(moduleDangerIconClass, "h-12 w-12")} aria-label="Remover" onClick={() => setTimes(times.filter((_, position) => position !== index))}>
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </ActionTip>
                             </div>
                           ))}
                         </div>
+                        {times.length === 0 ? <p className="text-sm text-brand-quiet">Nenhuma marcação neste dia. Inclua os horários que devem valer.</p> : null}
                       </div>
                     </>
                   ) : (
@@ -303,7 +338,7 @@ export function RequestFormPage() {
               <div className="flex justify-end">
                 <Button type="submit" className={modulePrimaryClass}>
                   <Send className="h-4 w-4" />
-                  {adjustment ? "Enviar ajuste" : "Enviar solicitação"}
+                  {adjustment ? "Enviar correção" : "Enviar solicitação"}
                 </Button>
               </div>
             </div>

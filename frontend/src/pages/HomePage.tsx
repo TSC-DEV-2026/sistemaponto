@@ -351,7 +351,7 @@ export function HomePage() {
           >
             <MetricLine state={boardState}>
               {board
-                ? `${pending} pendentes. ${board.pending_adjustments} ajustes, ${board.pending_allowances} abonos, ${board.pending_certificates} atestados, ${board.pending_leaves} afastamentos, ${board.pending_vacations} férias.`
+                ? `${pending} pendentes. ${board.pending_adjustments} correções, ${board.pending_allowances} abonos, ${board.pending_certificates} atestados, ${board.pending_leaves} afastamentos, ${board.pending_vacations} férias.`
                 : null}
             </MetricLine>
           </BoardCard>

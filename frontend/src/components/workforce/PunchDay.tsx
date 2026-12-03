@@ -2,6 +2,7 @@ import { History, Trash2, Plus, Pencil } from "lucide-react"
 import { FormEvent, useEffect, useState } from "react"
 
 import { ActionForm } from "@/components/ui/action-form"
+import { ActionTip } from "@/components/ui/action-tip"
 import { Button } from "@/components/ui/button"
 import { DatePickerField } from "@/components/ui/date-picker-field"
 import { SiteSelect } from "@/components/ui/site-select"
@@ -10,10 +11,11 @@ import { EmployeeCombobox } from "@/components/workforce/employee-combobox"
 import { Label } from "@/components/ui/label"
 import { ListPlaceholder } from "@/components/ui/list-placeholder"
 import { fieldClass } from "@/components/workforce/CatalogPanel"
-import { moduleCardClass, moduleLabelClass, modulePrimaryClass, moduleQuietClass, moduleTextClass } from "@/components/workforce/module-visual"
+import { moduleCardClass, moduleDangerIconClass, moduleLabelClass, modulePrimaryClass, moduleQuietClass, moduleTextClass } from "@/components/workforce/module-visual"
 import { ListPager, usePagedList } from "@/components/workforce/list-controls"
 import { DocumentLink } from "@/components/workforce/TimeOffFields"
-import { createRecord, listRecords, type Employee, type NamedRecord, type Punch } from "@/services/workforce.service"
+import { expectedClocksForDay } from "@/pages/workforce/journey"
+import { createRecord, getRecord, listRecords, type Employee, type NamedRecord, type Punch, type Vigency } from "@/services/workforce.service"
 import { toastError } from "@/store/toast.store"
 import { cn } from "@/utils/cn"
 import { brazilMoment, punchOrigin, showClock, showDateTime } from "@/utils/labels"
@@ -24,6 +26,29 @@ export function momentsOf(day: string, times: string[]) {
     throw new Error("Informe o dia e ao menos uma marcação.")
   }
   return filled.map((time) => brazilMoment(day, time))
+}
+
+export async function punchesOnDay(employeeId: number, day: string) {
+  const found: Punch[] = []
+  let page = 1
+  for (;;) {
+    const result = await listRecords<Punch>("/punches", {
+      employee_id: employeeId,
+      starts_on: day,
+      ends_on: day,
+      page,
+      limit: 100,
+      fields: "id,employee_id,occurred_at,source,valid,reason_id,note,voided_at,channel,created_at",
+    })
+    found.push(...result.items)
+    if (result.items.length === 0 || page * 100 >= result.total || page >= 8) break
+    page += 1
+  }
+  return found.sort((left, right) => left.occurred_at.localeCompare(right.occurred_at))
+}
+
+export function clocksFromPunches(rows: Punch[]) {
+  return rows.filter((item) => item.valid).map((item) => showClock(item.occurred_at)).filter(Boolean)
 }
 
 export function DayTimesFields({
@@ -47,61 +72,70 @@ export function DayTimesFields({
     onTimes(times.map((item, position) => (position === index ? value : item)))
   }
 
-  if (tone === "module") {
-    return (
-      <>
-        {lockDay ? null : <DatePickerField id={dayId} label="Dia" value={day} onChange={onDay} required />}
-        <div className="space-y-2">
-          <Label className={moduleLabelClass}>Marcações do dia</Label>
-          {times.map((time, index) => (
-            <div key={index} className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center">
-              <div className="min-w-0 flex-1">
-                <TimePickerField id={`${dayId}-time-${index}`} value={time} inputLabel={`Marcação ${index + 1}`} onChange={(value) => changeTime(index, value)} />
-              </div>
-              {times.length > 1 ? (
-                <Button type="button" variant="outline" className={cn(moduleQuietClass, "h-12 shrink-0 hover:border-[rgb(var(--danger)/0.4)] hover:bg-[rgb(var(--danger)/0.08)] hover:text-danger")} onClick={() => onTimes(times.filter((_, position) => position !== index))}>
-                  <Trash2 className="h-4 w-4" />
-                  Remover
-                </Button>
-              ) : null}
-            </div>
-          ))}
-          {times.length < 20 ? (
-            <Button type="button" variant="outline" className={moduleQuietClass} onClick={() => onTimes([...times, ""])}>
-              <Plus className="h-4 w-4" />
-              Incluir horário
-            </Button>
-          ) : null}
-        </div>
-      </>
-    )
+  function insertAfter(index: number) {
+    if (times.length >= 20) return
+    onTimes([...times.slice(0, index + 1), "", ...times.slice(index + 1)])
   }
+
+  function removeAt(index: number) {
+    onTimes(times.filter((_, position) => position !== index))
+  }
+
+  const module = tone === "module"
 
   return (
     <>
-      {lockDay ? null : (
+      {lockDay ? null : module ? (
+        <DatePickerField id={dayId} label="Dia" value={day} onChange={onDay} required />
+      ) : (
         <div className="space-y-2">
           <Label htmlFor={dayId}>Dia</Label>
           <input id={dayId} className={fieldClass} type="date" value={day} onChange={(event) => onDay(event.target.value)} required />
         </div>
       )}
       <div className="space-y-2">
-        <Label>Marcações do dia</Label>
+        <Label className={module ? moduleLabelClass : undefined}>Marcações do dia</Label>
         {times.map((time, index) => (
-          <div key={index} className="flex items-center gap-2">
+          <div key={index} className={cn("flex min-w-0 items-center gap-2", module && "flex-col gap-2 lg:flex-row")}>
             <div className="min-w-0 flex-1">
               <TimePickerField id={`${dayId}-time-${index}`} value={time} inputLabel={`Marcação ${index + 1}`} onChange={(value) => changeTime(index, value)} />
             </div>
-            {times.length > 1 ? (
-              <Button type="button" variant="outline" onClick={() => onTimes(times.filter((_, position) => position !== index))}>
-                <Trash2 className="h-4 w-4" />
-                Remover
-              </Button>
-            ) : null}
+            <div className="flex shrink-0 items-center gap-2">
+              {times.length < 20 ? (
+                <ActionTip label="Incluir abaixo">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={cn(module ? moduleQuietClass : undefined, module && "h-12 w-12")}
+                    aria-label="Incluir marcação abaixo"
+                    onClick={() => insertAfter(index)}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </ActionTip>
+              ) : null}
+              {times.length > 0 ? (
+                <ActionTip label="Remover">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={cn(
+                      module ? moduleDangerIconClass : undefined,
+                      module && "h-12 w-12",
+                      !module && "hover:border-[rgb(var(--danger)/0.4)] hover:bg-[rgb(var(--danger)/0.08)] hover:text-danger",
+                    )}
+                    aria-label="Remover"
+                    onClick={() => removeAt(index)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </ActionTip>
+              ) : null}
+            </div>
           </div>
         ))}
         {times.length < 20 ? (
-          <Button type="button" variant="outline" size="sm" onClick={() => onTimes([...times, ""])}>
+          <Button type="button" variant="outline" className={module ? moduleQuietClass : undefined} size={module ? undefined : "sm"} onClick={() => onTimes([...times, ""])}>
             <Plus className="h-4 w-4" />
             Incluir horário
           </Button>
@@ -130,11 +164,13 @@ export function PunchCorrectionForm({
 }) {
   const [selected, setSelected] = useState("")
   const [day, setDay] = useState(fixedDay || "")
-  const [times, setTimes] = useState(["", ""])
+  const [times, setTimes] = useState<string[]>([])
+  const [expected, setExpected] = useState<string[]>([])
   const [reasonId, setReasonId] = useState("")
   const [reasons, setReasons] = useState<NamedRecord[]>([])
   const [note, setNote] = useState("")
   const chosenDay = fixedDay || day
+  const chosenEmployee = employeeId ?? (selected ? Number(selected) : undefined)
   const blocked = guard?.(chosenDay) || ""
 
   useEffect(() => {
@@ -150,6 +186,60 @@ export function PunchCorrectionForm({
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    let active = true
+    if (!chosenEmployee || !chosenDay) {
+      setTimes([])
+      setExpected([])
+      return
+    }
+    punchesOnDay(chosenEmployee, chosenDay)
+      .then((rows) => {
+        if (!active) return
+        setTimes(clocksFromPunches(rows))
+      })
+      .catch(() => {
+        if (active) setTimes([])
+      })
+    return () => {
+      active = false
+    }
+  }, [chosenEmployee, chosenDay])
+
+  useEffect(() => {
+    let active = true
+    if (!chosenEmployee || !chosenDay) {
+      setExpected([])
+      return
+    }
+    listRecords<Vigency>("/employee-vigencies", { page: 1, limit: 100, employee_id: chosenEmployee, kind: "journey" })
+      .then(async (page) => {
+        if (!active) return
+        const journeyLink = page.items.find((item) => item.kind === "journey" && item.valid_to === null)
+        if (!journeyLink?.reference_id || !journeyLink.valid_from) {
+          setExpected([])
+          return
+        }
+        const journey = await getRecord<NamedRecord>("/journeys", journeyLink.reference_id)
+        if (!active) return
+        setExpected(
+          expectedClocksForDay({
+            day: chosenDay,
+            kind: journey?.kind,
+            days: journey?.days,
+            validFrom: journeyLink.valid_from,
+            cycleDay: journeyLink.cycle_day,
+          }),
+        )
+      })
+      .catch(() => {
+        if (active) setExpected([])
+      })
+    return () => {
+      active = false
+    }
+  }, [chosenEmployee, chosenDay])
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -177,7 +267,7 @@ export function PunchCorrectionForm({
         reason_id: reasonId ? Number(reasonId) : null,
         note: note.trim() || null,
       })
-      setTimes(["", ""])
+      setTimes([])
       setReasonId("")
       setNote("")
       await onSaved()
@@ -190,6 +280,12 @@ export function PunchCorrectionForm({
 
   return (
     <ActionForm id={formId} className={formId ? "space-y-5" : module ? cn(moduleCardClass, "space-y-5") : "grid gap-3 rounded-md border border-border bg-card p-3"} onSubmit={onSubmit}>
+      {expected.length > 0 ? (
+        <p className={module ? "rounded-xl border border-dashed border-ui-line-soft bg-ui-paper px-4 py-3 text-sm text-brand-ink" : "rounded-md border border-dashed border-border bg-muted/40 px-3 py-2 text-sm"}>
+          <span className="font-semibold">Pontos esperados: </span>
+          <span className="tabular-nums">{expected.join(" · ")}</span>
+        </p>
+      ) : null}
       <p className={module ? "text-sm leading-6 text-brand-muted" : "text-sm text-muted-foreground"}>A correção substitui as marcações que valem neste dia. Outra correção substitui a anterior. O registro original pode ser restaurado em Ver detalhes.</p>
       {employeeId == null ? (
         <div className="space-y-2">

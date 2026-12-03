@@ -11,7 +11,7 @@ REPORTS = (
 REPORT_NAMES = dict(REPORTS)
 
 OCCURRENCE_TITLES = {
-    "adjustment": "Ajuste",
+    "adjustment": "Correção",
     "punch_entry": "Lançamento",
     "absence": "Falta",
     "absences": "Falta",
@@ -26,7 +26,7 @@ OCCURRENCE_TITLES = {
 }
 
 REQUEST_TITLES = {
-    "adjustment": "Ajuste",
+    "adjustment": "Correção",
     "allowance": "Abono",
     "certificate": "Atestado",
     "leave": "Afastamento",

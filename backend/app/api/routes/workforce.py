@@ -626,7 +626,7 @@ def correct_punches(
     return json_data(dump_one(payload, PunchCorrectionOut, None), status_code=201)
 
 
-@punches.post("/restorations", summary="Desfazer o ajuste do dia")
+@punches.post("/restorations", summary="Desfazer a correção do dia")
 def restore_punches(
     body: PunchRestorationCreate,
     actor: Actor = Depends(require_tenant),
