@@ -1,4 +1,4 @@
-import { Calendar, Eye, FileText, MessageSquare, Pencil, Plus, Trash2, User, X, Save, type LucideIcon } from "lucide-react"
+import { Calendar, Eye, FileText, MessageSquare, Pencil, Plus, Trash2, User, Save, type LucideIcon } from "lucide-react"
 import { FormEvent, useEffect, useState, type ReactNode } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 
@@ -6,6 +6,7 @@ import { ActionForm } from "@/components/ui/action-form"
 import { ActionTip } from "@/components/ui/action-tip"
 import { BackLink } from "@/components/ui/back-link"
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { DatePickerField } from "@/components/ui/date-picker-field"
 import { Label } from "@/components/ui/label"
 import { ListPlaceholder } from "@/components/ui/list-placeholder"
@@ -13,14 +14,14 @@ import { SiteSelect } from "@/components/ui/site-select"
 import { Spinner } from "@/components/ui/spinner"
 import { EmployeeCombobox } from "@/components/workforce/employee-combobox"
 import { ListPager, usePagedList } from "@/components/workforce/list-controls"
-import { moduleCardClass, moduleDangerClass, moduleDangerIconClass, moduleIconClass, moduleLabelClass, modulePrimaryClass, moduleQuietClass, moduleTextClass } from "@/components/workforce/module-visual"
+import { moduleCardClass, moduleDangerIconClass, moduleIconClass, moduleLabelClass, modulePrimaryClass, moduleQuietClass, moduleTextClass } from "@/components/workforce/module-visual"
 import { DocumentLink, emptyTimeOff, TimeOffFields, timeOffBody, type TimeOffDraft } from "@/components/workforce/TimeOffFields"
 import { useDayLocks } from "@/components/workforce/use-day-lock"
 import { DomainTabs } from "@/pages/workforce/EntityScreens"
 import { createRecord, getRecord, listRecords, removeRecord, updateRecord, uploadCertificatePhoto, type Employee, type NamedRecord, type Occurrence } from "@/services/workforce.service"
 import { canOperate } from "@/navigation"
 import { useAuthStore } from "@/store/auth.store"
-import { toastError } from "@/store/toast.store"
+import { toastError, toastWarning } from "@/store/toast.store"
 import { cn } from "@/utils/cn"
 import { conceptIcon } from "@/utils/concept-icons"
 import { absenceKinds, certificateText, isCertificateKind, isLeaveKind, isVacationKind, occurrenceKindLabel, occurrenceKindOf, occurrenceNewLabel, occurrenceTabLabel, periodText, punchOrigin, reasonKindForOccurrence, requestStatusClass } from "@/utils/labels"
@@ -52,7 +53,7 @@ function OccurrenceKindList({ kind }: { kind: string }) {
   const [reasons, setReasons] = useState<NamedRecord[]>([])
   const asksReason = !isVacationKind(kind) && !isLeaveKind(kind) && kind !== "punch_entry"
   const events = usePagedList<Occurrence>("/occurrences", { kind, ...(listEmployee ? { employee_id: Number(listEmployee) } : {}) })
-  const [pending, setPending] = useState<number | null>(null)
+  const [pending, setPending] = useState<{ id: number; person: string } | null>(null)
   const label = occurrenceTabLabel[kind] || kind
   const actionLabel = occurrenceNewLabel[kind] || "Novo lançamento"
   const visible = events.items
@@ -84,9 +85,10 @@ function OccurrenceKindList({ kind }: { kind: string }) {
     return reasons.find((item) => item.id === id)?.name || label
   }
 
-  async function remove(id: number) {
+  async function remove() {
+    if (!pending) return
     try {
-      await removeRecord("/occurrences", id)
+      await removeRecord("/occurrences", pending.id)
       setPending(null)
       events.reload()
     } catch {
@@ -167,7 +169,6 @@ function OccurrenceKindList({ kind }: { kind: string }) {
                       <span className="block truncate" title={note || undefined}>
                         {note || "Nenhuma observação informada."}
                       </span>
-                      {item.warning ? <span className="mt-0.5 block truncate text-xs text-warn-brown" title={item.warning}>{item.warning}</span> : null}
                       {item.photo_url ? (
                         <span className="mt-0.5 block">
                           <DocumentLink href={item.photo_url} className="text-xs font-semibold text-brand-cta underline-offset-2 hover:underline" />
@@ -181,44 +182,31 @@ function OccurrenceKindList({ kind }: { kind: string }) {
                       </span>
                     </td>
                     <td className="w-[9.5rem] px-2 py-2.5 text-center align-middle">
-                      {pending === item.id ? (
-                        <div className="flex flex-wrap items-center justify-center gap-2">
-                          <Button type="button" className={moduleDangerClass} onClick={() => remove(item.id)}>
-                            <Trash2 className="h-4 w-4" />
-                            Excluir
+                      <div className="inline-flex justify-center gap-1.5">
+                        <ActionTip label="Visualizar">
+                          <Button asChild variant="outline" className={moduleIconClass}>
+                            <Link to={`/occurrences/${item.id}`} aria-label={`Ver ${person}`}>
+                              <Eye className="h-4 w-4" strokeWidth={1.75} />
+                            </Link>
                           </Button>
-                          <Button type="button" variant="outline" className={moduleQuietClass} onClick={() => setPending(null)}>
-                            <X className="h-4 w-4" />
-                            Cancelar
-                          </Button>
-                        </div>
-                      ) : (
-                        <div className="inline-flex justify-center gap-1.5">
-                          <ActionTip label="Visualizar">
+                        </ActionTip>
+                        {canEdit ? (
+                          <ActionTip label="Editar">
                             <Button asChild variant="outline" className={moduleIconClass}>
-                              <Link to={`/occurrences/${item.id}`} aria-label={`Ver ${person}`}>
-                                <Eye className="h-4 w-4" strokeWidth={1.75} />
+                              <Link to={`/occurrences/${item.id}/edit`} aria-label={`Editar ${person}`}>
+                                <Pencil className="h-4 w-4" strokeWidth={1.75} />
                               </Link>
                             </Button>
                           </ActionTip>
-                          {canEdit ? (
-                            <ActionTip label="Editar">
-                              <Button asChild variant="outline" className={moduleIconClass}>
-                                <Link to={`/occurrences/${item.id}/edit`} aria-label={`Editar ${person}`}>
-                                  <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                                </Link>
-                              </Button>
-                            </ActionTip>
-                          ) : null}
-                          {canLaunch ? (
-                            <ActionTip label="Excluir">
-                              <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir ${person}`} onClick={() => setPending(item.id)}>
-                                <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-                              </Button>
-                            </ActionTip>
-                          ) : null}
-                        </div>
-                      )}
+                        ) : null}
+                        {canLaunch ? (
+                          <ActionTip label="Excluir">
+                            <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir ${person}`} onClick={() => setPending({ id: item.id, person })}>
+                              <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                            </Button>
+                          </ActionTip>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 )
@@ -232,6 +220,14 @@ function OccurrenceKindList({ kind }: { kind: string }) {
           <ListPager page={events.page} pageSize={events.pageSize} total={events.total} onPage={events.setPage} onPageSize={events.setPageSize} tone="module" />
         </div>
       ) : null}
+      <ConfirmDeleteDialog
+        open={pending !== null}
+        title={pending ? `Excluir lançamento de ${pending.person}?` : "Excluir?"}
+        description="Este lançamento sai da lista."
+        detail={pending?.person}
+        onClose={() => setPending(null)}
+        onConfirm={remove}
+      />
     </section>
   )
 }
@@ -421,7 +417,6 @@ export function OccurrenceEntryPage() {
           </Label>
           <textarea id="occurrence-note" className={moduleTextClass} value={note} onChange={(event) => setNote(event.target.value)} />
         </div>
-        {blocked ? <p className="text-sm text-ui-slate">{blocked}</p> : null}
         <Button type="submit" className={modulePrimaryClass} disabled={Boolean(blocked)}>
           <Save className="h-4 w-4" />
           Salvar
@@ -488,6 +483,7 @@ export function OccurrenceRecordPage({ mode }: { mode: "view" | "edit" }) {
         setEmployeeName(person?.full_name || "")
         setReasonName(motives.items.find((reason) => reason.id === row.reason_id)?.name || "")
         setNote(row.note || "")
+        if (row.warning?.trim()) toastWarning(row.warning)
         setLoading(false)
       })
       .catch((caught: unknown) => {
@@ -554,7 +550,6 @@ export function OccurrenceRecordPage({ mode }: { mode: "view" | "edit" }) {
               </>
             ) : null}
           </dl>
-          {item.warning ? <p className="mt-4 text-sm text-warn-brown">{item.warning}</p> : null}
         </section>
       ) : null}
       {!loading && item && mode === "edit" ? (
@@ -567,7 +562,6 @@ export function OccurrenceRecordPage({ mode }: { mode: "view" | "edit" }) {
             <Label className={moduleLabelClass} htmlFor="occurrence-edit-note">Observação</Label>
             <textarea id="occurrence-edit-note" className={moduleTextClass} value={note} onChange={(event) => setNote(event.target.value)} />
           </div>
-          {blocked ? <p className="text-sm text-ui-slate">{blocked}</p> : null}
           <div className="flex justify-end">
             <Button type="submit" className={modulePrimaryClass} disabled={Boolean(blocked)}>
               <Save className="h-4 w-4" />

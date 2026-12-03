@@ -1,15 +1,16 @@
-import { Layers, Eye, Pencil, Plus, Search, Trash2, X } from "lucide-react"
+import { Layers, Eye, Pencil, Plus, Search, Trash2 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 
 import { ActionTip } from "@/components/ui/action-tip"
 import { BackLink } from "@/components/ui/back-link"
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
 import { ListPager } from "@/components/workforce/list-controls"
-import { moduleCardClass, moduleDangerClass, moduleDangerIconClass, moduleFieldClass, moduleIconClass, moduleLabelClass, modulePrimaryClass, moduleQuietClass } from "@/components/workforce/module-visual"
+import { moduleCardClass, moduleDangerIconClass, moduleFieldClass, moduleIconClass, moduleLabelClass, modulePrimaryClass } from "@/components/workforce/module-visual"
 import { listTenants, removeTenant } from "@/services/tenant.service"
 import { useAuthStore } from "@/store/auth.store"
 import { toastError } from "@/store/toast.store"
@@ -39,7 +40,7 @@ export function TenantsPage() {
   const [failed, setFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
-  const [pending, setPending] = useState<number | null>(null)
+  const [pending, setPending] = useState<Tenant | null>(null)
   const filtered = all.filter((item) => matchesTenant(item, query))
   const total = filtered.length
   const items = filtered.slice((page - 1) * pageSize, page * pageSize)
@@ -80,9 +81,10 @@ export function TenantsPage() {
     }
   }, [reloadKey])
 
-  async function onDelete(id: number) {
+  async function onDelete() {
+    if (!pending) return
     try {
-      await removeTenant(id)
+      await removeTenant(pending.id)
       setPending(null)
       setReloadKey((current) => current + 1)
     } catch {
@@ -179,45 +181,31 @@ export function TenantsPage() {
                         {item.document ? formatCnpj(item.document) : "Não informado"}
                       </td>
                       <td className="w-px whitespace-nowrap px-5 py-3 text-center align-middle sm:px-6">
-                        {pending === item.id ? (
-                          <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                            <span className="text-sm text-ui-ink">Excluir {item.name || "organização"}?</span>
-                            <Button type="button" className={moduleDangerClass} onClick={() => onDelete(item.id)}>
-                              <Trash2 className="h-4 w-4" />
-                              Excluir
+                        <div className="inline-flex justify-center gap-1.5">
+                          <ActionTip label="Visualizar">
+                            <Button asChild variant="outline" className={moduleIconClass}>
+                              <Link to={`/tenants/${item.id}`} aria-label={`Visualizar ${item.name || "organização"}`}>
+                                <Eye className="h-4 w-4" strokeWidth={1.75} />
+                              </Link>
                             </Button>
-                            <Button type="button" variant="outline" className={moduleQuietClass} onClick={() => setPending(null)}>
-                              <X className="h-4 w-4" />
-                              Cancelar
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="inline-flex justify-center gap-1.5">
-                            <ActionTip label="Visualizar">
+                          </ActionTip>
+                          {canEdit ? (
+                            <ActionTip label="Editar">
                               <Button asChild variant="outline" className={moduleIconClass}>
-                                <Link to={`/tenants/${item.id}`} aria-label={`Visualizar ${item.name || "organização"}`}>
-                                  <Eye className="h-4 w-4" strokeWidth={1.75} />
+                                <Link to={`/tenants/${item.id}/edit`} aria-label={`Editar ${item.name || "organização"}`}>
+                                  <Pencil className="h-4 w-4" strokeWidth={1.75} />
                                 </Link>
                               </Button>
                             </ActionTip>
-                            {canEdit ? (
-                              <ActionTip label="Editar">
-                                <Button asChild variant="outline" className={moduleIconClass}>
-                                  <Link to={`/tenants/${item.id}/edit`} aria-label={`Editar ${item.name || "organização"}`}>
-                                    <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                                  </Link>
-                                </Button>
-                              </ActionTip>
-                            ) : null}
-                            {canEdit ? (
-                              <ActionTip label="Excluir">
-                                <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir ${item.name || "organização"}`} onClick={() => setPending(item.id)}>
-                                  <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-                                </Button>
-                              </ActionTip>
-                            ) : null}
-                          </div>
-                        )}
+                          ) : null}
+                          {canEdit ? (
+                            <ActionTip label="Excluir">
+                              <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir ${item.name || "organização"}`} onClick={() => setPending(item)}>
+                                <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                              </Button>
+                            </ActionTip>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   )
@@ -232,6 +220,14 @@ export function TenantsPage() {
           </div>
         ) : null}
       </section>
+      <ConfirmDeleteDialog
+        open={pending !== null}
+        title={pending ? `Excluir ${pending.name || "organização"}?` : "Excluir?"}
+        description="Esta organização sai da lista."
+        detail={pending?.name || "organização"}
+        onClose={() => setPending(null)}
+        onConfirm={onDelete}
+      />
     </div>
   )
 }

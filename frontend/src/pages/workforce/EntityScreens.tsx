@@ -1,5 +1,5 @@
 import { createContext, FormEvent, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
-import { Calendar, ChevronDown, ChevronUp, CircleCheck, Clock, Eye, FileText, Pencil, Plus, QrCode, Save, Search, Trash2, X, type LucideIcon } from "lucide-react"
+import { Calendar, ChevronDown, ChevronUp, CircleCheck, Clock, Eye, FileText, Pencil, Plus, QrCode, Save, Search, Trash2, type LucideIcon } from "lucide-react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 
 import { canOperate } from "@/navigation"
@@ -11,6 +11,7 @@ import { ActionForm } from "@/components/ui/action-form"
 import { ActionTip } from "@/components/ui/action-tip"
 import { BackLink } from "@/components/ui/back-link"
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { DatePickerField } from "@/components/ui/date-picker-field"
 import { DurationField } from "@/components/ui/duration-field"
 import { Input } from "@/components/ui/input"
@@ -20,11 +21,11 @@ import { SlidingHighlight } from "@/components/ui/sliding-highlight"
 import { Spinner } from "@/components/ui/spinner"
 import { SiteSelect } from "@/components/ui/site-select"
 import { optionsOf, type CatalogField } from "@/components/workforce/CatalogPanel"
-import { moduleCardClass, moduleDangerClass, moduleDangerIconClass, moduleFieldClass, moduleIconClass, moduleLabelClass, modulePrimaryClass, moduleQuietClass, moduleTextClass } from "@/components/workforce/module-visual"
+import { moduleCardClass, moduleDangerIconClass, moduleFieldClass, moduleIconClass, moduleLabelClass, modulePrimaryClass, moduleQuietClass, moduleTextClass } from "@/components/workforce/module-visual"
 import { FilterSelect, ListPager, ListSearch, usePagedList, type ListParams } from "@/components/workforce/list-controls"
 import { createRecord, getRecord, listQrCards, removeRecord, updateRecord, type Employee, type NamedRecord } from "@/services/workforce.service"
 import { useAuthStore } from "@/store/auth.store"
-import { toastError } from "@/store/toast.store"
+import { toastError, toastWarning } from "@/store/toast.store"
 import { cn } from "@/utils/cn"
 import { formatCpf } from "@/utils/digits"
 import { clockMethodLabel, normKindLabel, reasonUseLabel, showDate, situationLabel } from "@/utils/labels"
@@ -135,33 +136,64 @@ function JourneySearch({ id, value, onChange, onSearch }: { id: string; value: s
   )
 }
 
-function PeopleSearch({ id, value, placeholder, onChange, onSearch }: { id: string; value: string; placeholder: string; onChange: (value: string) => void; onSearch: () => void }) {
+function PeopleSearch({
+  id,
+  value,
+  placeholder,
+  onChange,
+  onSearch,
+  title,
+  lead,
+  fieldLabel = "Pesquisar",
+}: {
+  id: string
+  value: string
+  placeholder: string
+  onChange: (value: string) => void
+  onSearch: () => void
+  title?: string
+  lead?: string
+  fieldLabel?: string
+}) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-      <div className="min-w-0 flex-1 space-y-2">
-        <Label className={moduleLabelClass} htmlFor={id}>
-          Pesquisar
-        </Label>
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ui-slate-soft" strokeWidth={1.75} aria-hidden />
-          <Input
-            id={id}
-            value={value}
-            placeholder={placeholder}
-            className={cn(moduleFieldClass, "pl-10")}
-            onChange={(event) => onChange(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter") return
-              event.preventDefault()
-              onSearch()
-            }}
-          />
+    <div className="space-y-4">
+      {title ? (
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-cta/10 text-brand-cta" aria-hidden>
+            <Search className="h-5 w-5" strokeWidth={1.75} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-ui-ink">{title}</h2>
+            {lead ? <p className="text-sm text-ui-slate">{lead}</p> : null}
+          </div>
         </div>
+      ) : null}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div className="min-w-0 flex-1 space-y-2">
+          <Label className={moduleLabelClass} htmlFor={id}>
+            {fieldLabel}
+          </Label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ui-slate-soft" strokeWidth={1.75} aria-hidden />
+            <Input
+              id={id}
+              value={value}
+              placeholder={placeholder}
+              className={cn(moduleFieldClass, "pl-10")}
+              onChange={(event) => onChange(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return
+                event.preventDefault()
+                onSearch()
+              }}
+            />
+          </div>
+        </div>
+        <Button type="button" className={cn(modulePrimaryClass, "h-12 shrink-0")} onClick={onSearch}>
+          <Search className="h-4 w-4" />
+          Pesquisar
+        </Button>
       </div>
-      <Button type="button" className={cn(modulePrimaryClass, "h-12 shrink-0")} onClick={onSearch}>
-        <Search className="h-4 w-4" />
-        Pesquisar
-      </Button>
     </div>
   )
 }
@@ -308,6 +340,7 @@ export function RecordList<T extends Row>({
   searchPlaceholder = "Pesquisar",
   searchTitle,
   searchLead,
+  searchFieldLabel,
   extraParams = {},
 }: {
   path: string
@@ -327,6 +360,7 @@ export function RecordList<T extends Row>({
   searchPlaceholder?: string
   searchTitle?: string
   searchLead?: string
+  searchFieldLabel?: string
   extraParams?: ListParams
 }) {
   const canEdit = canOperate(useAuthStore((state) => state.user?.role))
@@ -336,7 +370,7 @@ export function RecordList<T extends Row>({
   const organization = presentation === "organization"
   const [query, setQuery] = useState("")
   const [chosen, setChosen] = useState<Record<string, string>>({})
-  const [pending, setPending] = useState<number | null>(null)
+  const [pending, setPending] = useState<{ id: number; name: string } | null>(null)
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null)
   const list = usePagedList<T>(path, {
     ...(filters ? filters(query) : query.trim() ? { name: query.trim() } : {}),
@@ -366,15 +400,27 @@ export function RecordList<T extends Row>({
     return () => setTabAction(null)
   }, [extra, canEdit, journey, newLabel, newTo, organization, people, setTabAction])
 
-  async function onDelete(id: number) {
+  async function onDelete() {
+    if (!pending) return
     try {
-      await removeRecord(path, id)
+      await removeRecord(path, pending.id)
       setPending(null)
       list.reload()
     } catch {
       // O interceptor já avisou o erro.
     }
   }
+
+  const deleteDialog = (
+    <ConfirmDeleteDialog
+      open={pending !== null}
+      title={pending ? `Excluir ${pending.name}?` : "Excluir?"}
+      description="Este registro sai da lista."
+      detail={pending?.name}
+      onClose={() => setPending(null)}
+      onConfirm={onDelete}
+    />
+  )
 
   function toggleSort(key: string) {
     setSort((current) => {
@@ -414,7 +460,6 @@ export function RecordList<T extends Row>({
 
   if (organization) {
     const MarkIcon = Mark ?? conceptIcon.unit
-    const emptyCode = <span className="text-ui-slate-soft">—</span>
     return (
       <div className="w-full min-w-0 space-y-4">
         <section className={moduleCardClass}>
@@ -430,7 +475,7 @@ export function RecordList<T extends Row>({
           <div className={cn("mt-4 grid w-full grid-cols-1 items-end gap-3", selects.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_auto_auto]" : "lg:grid-cols-[minmax(0,1fr)_auto]")}>
             <div className="min-w-0 space-y-2">
               <Label className={moduleLabelClass} htmlFor={`search-${path}`}>
-                {catalogWithCode ? "Nome ou cód. ref." : "Nome"}
+                {searchFieldLabel || (catalogWithCode ? "Nome ou código de referência" : "Nome")}
               </Label>
               <div className="relative min-w-0 w-full">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ui-slate-soft" strokeWidth={1.75} aria-hidden />
@@ -473,14 +518,13 @@ export function RecordList<T extends Row>({
             </Button>
           </div>
         </section>
-        <section className={moduleCardClass}>
-          <h2 className="text-lg font-semibold text-ui-ink">Registros cadastrados</h2>
+        <section className="overflow-hidden rounded-[14px] border border-ui-line bg-white shadow-[0_8px_24px_rgb(var(--ui-shadow)/0.04)]">
           {list.loading && rows.length === 0 && !list.error ? (
-            <div className="flex justify-center py-10" role="status" aria-live="polite">
+            <div className="flex justify-center px-5 py-10 sm:px-6" role="status" aria-live="polite">
               <Spinner label="Carregando os registros" className="h-8 w-8 text-brand-cta" />
             </div>
           ) : rows.length === 0 && !list.error ? (
-            <div className="px-2 py-10 text-center">
+            <div className="px-5 py-10 text-center sm:px-6">
               <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand-cta/8 text-brand-cta">
                 <MarkIcon className="h-6 w-6" strokeWidth={1.75} aria-hidden />
               </span>
@@ -488,13 +532,34 @@ export function RecordList<T extends Row>({
               <p className="mt-1 text-sm text-brand-quiet">A consulta não encontrou registros.</p>
             </div>
           ) : (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[520px] border-collapse">
+            <div>
+              <table className="w-full border-collapse">
+                <colgroup>
+                  {catalogWithCode ? <col className="w-[38%]" /> : null}
+                  <col />
+                  <col className="w-[1%]" />
+                </colgroup>
                 <thead>
                   <tr className="border-b border-ui-wash">
-                    {catalogWithCode ? <th className="w-[8.5rem] px-4 py-3 text-left font-semibold">{sortButton("codigo", "Cód. Ref.")}</th> : null}
-                    <th className="px-4 py-3 text-left font-semibold">{sortButton("name", "Nome")}</th>
-                    <th className="w-px whitespace-nowrap px-4 py-3 text-center align-middle text-sm font-semibold text-ui-slate">Ações</th>
+                    {catalogWithCode ? (
+                      <th className="px-4 py-3 text-left align-middle font-semibold">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="w-10 shrink-0" aria-hidden />
+                          {sortButton("codigo", "Código de Referência")}
+                        </div>
+                      </th>
+                    ) : null}
+                    <th className="px-4 py-3 text-left align-middle font-semibold">
+                      {catalogWithCode ? (
+                        sortButton("name", "Nome")
+                      ) : (
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="w-10 shrink-0" aria-hidden />
+                          {sortButton("name", "Nome")}
+                        </div>
+                      )}
+                    </th>
+                    <th className="whitespace-nowrap px-4 py-3 text-center align-middle text-sm font-semibold text-ui-slate">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -504,59 +569,61 @@ export function RecordList<T extends Row>({
                     return (
                       <tr key={item.id} className="border-b border-ui-wash transition-colors duration-200 last:border-b-0 hover:bg-brand-soft-alt motion-reduce:transition-none">
                         {catalogWithCode ? (
-                          <td className="px-4 py-3 align-middle text-sm font-medium text-ui-slate-deep">{code || emptyCode}</td>
+                          <td className="px-4 py-3.5 align-middle">
+                            <div className="flex min-h-10 min-w-0 items-center gap-3">
+                              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-tint text-brand-cta" aria-hidden>
+                                <MarkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                              </span>
+                              <div className="flex min-h-10 min-w-0 items-center text-sm font-medium text-ui-slate-deep">
+                                <span className="truncate">{code || <EmptyMark />}</span>
+                              </div>
+                            </div>
+                          </td>
                         ) : null}
-                        <td className="px-4 py-3 align-middle">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-tint text-brand-cta" aria-hidden>
-                              <MarkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />
-                            </span>
-                            <span className="min-w-0">
+                        <td className="px-4 py-3.5 align-middle">
+                          {catalogWithCode ? (
+                            <div className="min-w-0">
                               <span className="block truncate font-semibold leading-5 text-ui-ink">{nameOf(item)}</span>
                               {detail ? <span className="mt-0.5 block truncate text-sm leading-5 text-ui-slate">{detail}</span> : null}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="w-px whitespace-nowrap px-4 py-3 text-center align-middle">
-                          {pending === item.id ? (
-                            <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                              <span className="text-sm text-ui-ink">Excluir {nameOf(item)}?</span>
-                              <Button type="button" className={moduleDangerClass} onClick={() => onDelete(item.id)}>
-                                <Trash2 className="h-4 w-4" />
-                                Excluir
-                              </Button>
-                              <Button type="button" variant="outline" className={moduleQuietClass} onClick={() => setPending(null)}>
-                                <X className="h-4 w-4" />
-                                Cancelar
-                              </Button>
                             </div>
                           ) : (
-                            <div className="inline-flex justify-center gap-1.5">
-                              <ActionTip label="Visualizar">
+                            <div className="flex min-h-10 min-w-0 items-center gap-3">
+                              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-tint text-brand-cta" aria-hidden>
+                                <MarkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block truncate font-semibold leading-5 text-ui-ink">{nameOf(item)}</span>
+                                {detail ? <span className="mt-0.5 block truncate text-sm leading-5 text-ui-slate">{detail}</span> : null}
+                              </span>
+                            </div>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-center align-middle">
+                          <div className="inline-flex min-h-10 items-center justify-center gap-1.5">
+                            <ActionTip label="Visualizar">
+                              <Button asChild variant="outline" className={moduleIconClass}>
+                                <Link to={viewTo(item.id)} aria-label={`Visualizar ${nameOf(item)}`}>
+                                  <Eye className="h-4 w-4" strokeWidth={1.75} />
+                                </Link>
+                              </Button>
+                            </ActionTip>
+                            {canEdit ? (
+                              <ActionTip label="Editar">
                                 <Button asChild variant="outline" className={moduleIconClass}>
-                                  <Link to={viewTo(item.id)} aria-label={`Visualizar ${nameOf(item)}`}>
-                                    <Eye className="h-4 w-4" strokeWidth={1.75} />
+                                  <Link to={editTo(item.id)} aria-label={`Editar ${nameOf(item)}`}>
+                                    <Pencil className="h-4 w-4" strokeWidth={1.75} />
                                   </Link>
                                 </Button>
                               </ActionTip>
-                              {canEdit ? (
-                                <ActionTip label="Editar">
-                                  <Button asChild variant="outline" className={moduleIconClass}>
-                                    <Link to={editTo(item.id)} aria-label={`Editar ${nameOf(item)}`}>
-                                      <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                                    </Link>
-                                  </Button>
-                                </ActionTip>
-                              ) : null}
-                              {canEdit ? (
-                                <ActionTip label="Excluir">
-                                  <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir ${nameOf(item)}`} onClick={() => setPending(item.id)}>
-                                    <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-                                  </Button>
-                                </ActionTip>
-                              ) : null}
-                            </div>
-                          )}
+                            ) : null}
+                            {canEdit ? (
+                              <ActionTip label="Excluir">
+                                <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir ${nameOf(item)}`} onClick={() => setPending({ id: item.id, name: nameOf(item) })}>
+                                  <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                                </Button>
+                              </ActionTip>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     )
@@ -566,11 +633,12 @@ export function RecordList<T extends Row>({
             </div>
           )}
           {rows.length > 0 || list.total > 0 ? (
-            <div className="mt-4 border-t border-ui-wash pt-4">
+            <div className="border-t border-ui-wash px-4 py-3">
               <ListPager page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} tone="module" />
             </div>
           ) : null}
         </section>
+        {deleteDialog}
       </div>
     )
   }
@@ -585,7 +653,16 @@ export function RecordList<T extends Row>({
       ) : null}
       {people ? (
         <section className={moduleCardClass}>
-          <PeopleSearch id={`search-${path}`} value={query} placeholder={searchPlaceholder} onChange={setQuery} onSearch={list.reload} />
+          <PeopleSearch
+            id={`search-${path}`}
+            value={query}
+            placeholder={searchPlaceholder}
+            title={searchTitle}
+            lead={searchLead}
+            fieldLabel={searchFieldLabel}
+            onChange={setQuery}
+            onSearch={list.reload}
+          />
         </section>
       ) : journey ? (
         <div className="mt-[18px]">
@@ -627,7 +704,7 @@ export function RecordList<T extends Row>({
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse">
             <colgroup>
-              {catalogWithCode && path !== "/employees" ? <col className="w-[8.5rem]" /> : null}
+              {catalogWithCode && path !== "/employees" ? <col className="w-[38%]" /> : null}
               <col />
               {path === "/employees" ? (
                 <>
@@ -636,14 +713,28 @@ export function RecordList<T extends Row>({
                   <col className="w-[8rem]" />
                 </>
               ) : null}
-              <col />
+              <col className="w-[1%]" />
             </colgroup>
             <thead>
               <tr className="border-b border-ui-wash">
                 {catalogWithCode && path !== "/employees" ? (
-                  <th className="px-4 py-3 text-left font-semibold">{sortButton("codigo", "Cód. Ref.")}</th>
+                  <th className="px-4 py-3 text-left align-middle font-semibold">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="w-10 shrink-0" aria-hidden />
+                      {sortButton("codigo", "Código de Referência")}
+                    </div>
+                  </th>
                 ) : null}
-                <th className="px-4 py-3 text-left font-semibold">{sortButton("name", "Nome")}</th>
+                <th className="px-4 py-3 text-left align-middle font-semibold">
+                  {catalogWithCode && path !== "/employees" ? (
+                    sortButton("name", "Nome")
+                  ) : (
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="w-10 shrink-0" aria-hidden />
+                      {sortButton("name", "Nome")}
+                    </div>
+                  )}
+                </th>
                 {path === "/employees" ? (
                   <>
                     <th className="px-4 py-3 text-left font-semibold">{sortButton("situation", "Situação")}</th>
@@ -651,27 +742,15 @@ export function RecordList<T extends Row>({
                     <th className="px-4 py-3 text-left font-semibold">{sortButton("admission", "Admissão")}</th>
                   </>
                 ) : null}
-                <th className="w-px whitespace-nowrap px-4 py-3 text-center align-middle text-sm font-semibold text-ui-slate">Ações</th>
+                <th className="whitespace-nowrap px-4 py-3 text-center align-middle text-sm font-semibold text-ui-slate">Ações</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((item) => {
                 const person = asEmployee(item)
                 const code = (codeOf?.(item) || "").trim()
-                const actions =
-                  pending === item.id ? (
-                    <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                      <span className="text-sm text-ui-ink">Excluir {nameOf(item)}?</span>
-                      <Button type="button" className={moduleDangerClass} onClick={() => onDelete(item.id)}>
-                        <Trash2 className="h-4 w-4" />
-                        Excluir
-                      </Button>
-                      <Button type="button" variant="outline" className={moduleQuietClass} onClick={() => setPending(null)}>
-                        <X className="h-4 w-4" />
-                        Cancelar
-                      </Button>
-                    </div>
-                  ) : (
+                const showCodeFirst = catalogWithCode && !person
+                const actions = (
                     <div className="inline-flex justify-center gap-1.5">
                       <ActionTip label="Visualizar">
                         <Button asChild variant="outline" className={moduleIconClass}>
@@ -691,7 +770,7 @@ export function RecordList<T extends Row>({
                       ) : null}
                       {canEdit ? (
                         <ActionTip label="Excluir">
-                          <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir ${nameOf(item)}`} onClick={() => setPending(item.id)}>
+                          <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir ${nameOf(item)}`} onClick={() => setPending({ id: item.id, name: nameOf(item) })}>
                             <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                           </Button>
                         </ActionTip>
@@ -700,25 +779,39 @@ export function RecordList<T extends Row>({
                   )
                 return (
                   <tr key={item.id} className="border-b border-ui-wash transition-colors duration-200 last:border-b-0 hover:bg-brand-soft-alt motion-reduce:transition-none">
-                    {catalogWithCode && !person ? (
-                      <td className="px-4 py-3 align-middle text-sm font-medium text-ui-slate-deep">{code || <span className="text-ui-slate-soft">—</span>}</td>
-                    ) : null}
-                    <td className="px-4 py-3 align-middle">
-                      <div className="flex min-w-0 items-center gap-3">
-                        {person ? (
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-sm font-semibold text-brand-ink-deep" aria-hidden>
-                            {initialsOf(person.full_name)}
-                          </span>
-                        ) : (
+                    {showCodeFirst ? (
+                      <td className="px-4 py-3 align-middle">
+                        <div className="flex min-w-0 items-center gap-3">
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-tint text-brand-cta" aria-hidden>
                             {Mark ? <Mark className="h-[18px] w-[18px]" strokeWidth={1.75} /> : <conceptIcon.job className="h-[18px] w-[18px]" strokeWidth={1.75} />}
                           </span>
-                        )}
-                        <span className="min-w-0">
+                          <span className="min-w-0 truncate text-sm font-medium text-ui-slate-deep">{code || <EmptyMark />}</span>
+                        </div>
+                      </td>
+                    ) : null}
+                    <td className="px-4 py-3 align-middle">
+                      {showCodeFirst ? (
+                        <div className="min-w-0">
                           <span className="block truncate font-semibold leading-5 text-ui-ink">{nameOf(item)}</span>
-                          {person || detailOf?.(item) ? <span className="mt-0.5 block truncate text-sm leading-5 text-ui-slate">{person ? formatCpf(person.cpf) : detailOf?.(item)}</span> : null}
-                        </span>
-                      </div>
+                          {detailOf?.(item) ? <span className="mt-0.5 block truncate text-sm leading-5 text-ui-slate">{detailOf(item)}</span> : null}
+                        </div>
+                      ) : (
+                        <div className="flex min-w-0 items-center gap-3">
+                          {person ? (
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-tint text-sm font-semibold text-brand-ink-deep" aria-hidden>
+                              {initialsOf(person.full_name)}
+                            </span>
+                          ) : (
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-tint text-brand-cta" aria-hidden>
+                              {Mark ? <Mark className="h-[18px] w-[18px]" strokeWidth={1.75} /> : <conceptIcon.job className="h-[18px] w-[18px]" strokeWidth={1.75} />}
+                            </span>
+                          )}
+                          <span className="min-w-0">
+                            <span className="block truncate font-semibold leading-5 text-ui-ink">{nameOf(item)}</span>
+                            {person || detailOf?.(item) ? <span className="mt-0.5 block truncate text-sm leading-5 text-ui-slate">{person ? formatCpf(person.cpf) : detailOf?.(item)}</span> : null}
+                          </span>
+                        </div>
+                      )}
                     </td>
                     {person ? (
                       <>
@@ -731,7 +824,7 @@ export function RecordList<T extends Row>({
                         <td className="px-4 py-3 align-middle text-sm leading-5 text-ui-slate">{showDate(person.admission_date)}</td>
                       </>
                     ) : null}
-                    <td className="w-px whitespace-nowrap px-4 py-3 text-center align-middle">{actions}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-center align-middle">{actions}</td>
                   </tr>
                 )
               })}
@@ -771,19 +864,7 @@ export function RecordList<T extends Row>({
                     </span>
                   </ActionTip>
                 </Link>
-                {pending === item.id ? (
-                  <div className="flex flex-wrap items-center gap-2 text-sm text-ui-ink">
-                    <span>Excluir {nameOf(item)}?</span>
-                    <Button type="button" className={moduleDangerClass} onClick={() => onDelete(item.id)}>
-                      <Trash2 className="h-4 w-4" />
-                      Excluir
-                    </Button>
-                    <Button type="button" variant="outline" className={moduleQuietClass} onClick={() => setPending(null)}>
-                      <X className="h-4 w-4" />
-                      Cancelar
-                    </Button>
-                  </div>
-                ) : canEdit ? (
+                {canEdit ? (
                   <div className="flex shrink-0 gap-1.5">
                     <ActionTip label="Editar">
                       <Button asChild variant="outline" className={moduleIconClass}>
@@ -793,7 +874,7 @@ export function RecordList<T extends Row>({
                       </Button>
                     </ActionTip>
                     <ActionTip label="Excluir">
-                      <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label="Excluir jornada" onClick={() => setPending(item.id)}>
+                      <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label="Excluir jornada" onClick={() => setPending({ id: item.id, name: nameOf(item) })}>
                         <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                       </Button>
                     </ActionTip>
@@ -808,45 +889,31 @@ export function RecordList<T extends Row>({
                 <p>{nameOf(item)}</p>
                 {detail ? <p className="text-muted-foreground">{detail}</p> : null}
               </div>
-              {pending === item.id ? (
-                <div className="flex items-center gap-2">
-                  <span>Excluir {nameOf(item)}?</span>
-                  <Button type="button" size="sm" variant="destructive" onClick={() => onDelete(item.id)}>
-                    <Trash2 className="h-4 w-4" />
-                    Excluir
+              <div className="flex gap-1">
+                <ActionTip label="Visualizar">
+                  <Button asChild size="sm" variant="outline">
+                    <Link to={viewTo(item.id)} aria-label="Visualizar">
+                      <Eye className="h-4 w-4" />
+                    </Link>
                   </Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setPending(null)}>
-                    <X className="h-4 w-4" />
-                    Cancelar
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex gap-1">
-                  <ActionTip label="Visualizar">
+                </ActionTip>
+                {canEdit ? (
+                  <ActionTip label="Editar">
                     <Button asChild size="sm" variant="outline">
-                      <Link to={viewTo(item.id)} aria-label="Visualizar">
-                        <Eye className="h-4 w-4" />
+                      <Link to={editTo(item.id)} aria-label="Editar">
+                        <Pencil className="h-4 w-4" />
                       </Link>
                     </Button>
                   </ActionTip>
-                  {canEdit ? (
-                    <ActionTip label="Editar">
-                      <Button asChild size="sm" variant="outline">
-                        <Link to={editTo(item.id)} aria-label="Editar">
-                          <Pencil className="h-4 w-4" />
-                        </Link>
-                      </Button>
-                    </ActionTip>
-                  ) : null}
-                  {canEdit ? (
-                    <ActionTip label="Excluir">
-                      <Button type="button" size="sm" variant="outline" aria-label="Excluir" onClick={() => setPending(item.id)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </ActionTip>
-                  ) : null}
-                </div>
-              )}
+                ) : null}
+                {canEdit ? (
+                  <ActionTip label="Excluir">
+                    <Button type="button" size="sm" variant="outline" aria-label="Excluir" onClick={() => setPending({ id: item.id, name: nameOf(item) })}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </ActionTip>
+                ) : null}
+              </div>
             </li>
           )
         })}
@@ -857,6 +924,7 @@ export function RecordList<T extends Row>({
         <ListPager page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} tone="module" density={journey ? "compact" : "default"} />
       </div>
       </div>
+      {deleteDialog}
     </div>
   )
 }
@@ -872,15 +940,13 @@ function downloadPdf(bytes: Uint8Array<ArrayBuffer>, filename: string) {
 }
 
 export function EmployeeList() {
-  const [note, setNote] = useState("")
   const [busy, setBusy] = useState(false)
   const printCards = useCallback(async () => {
-    setNote("")
     setBusy(true)
     try {
       const cards = await listQrCards()
       if (cards.length === 0) {
-        setNote("Nenhum QR Code para imprimir. O funcionário precisa usar essa modalidade, ter matrícula e empresa vigente.")
+        toastWarning("Nenhum QR Code para imprimir. O funcionário precisa usar essa modalidade, ter matrícula e empresa vigente.")
         return
       }
       downloadPdf(qrCardsPdf(cards), "qr-codes.pdf")
@@ -901,7 +967,6 @@ export function EmployeeList() {
   )
   return (
     <div className="space-y-3">
-      {note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
       <RecordList<Employee>
         path="/employees"
         filters={(query) => {
@@ -921,6 +986,9 @@ export function EmployeeList() {
         empty="Nenhum funcionário."
         extra={extra}
         presentation="people"
+        searchTitle="Pesquisar funcionários"
+        searchLead="Consulte os funcionários cadastrados."
+        searchFieldLabel="Nome, CPF ou matrícula"
         searchPlaceholder="Pesquisar por nome, CPF ou matrícula"
       />
     </div>
@@ -938,13 +1006,19 @@ const reasonUseOptions = [
   { value: "adjustment", label: "Correção" },
 ]
 
-const organizationCopy: Record<string, { title: string; lead: string; mark: LucideIcon }> = {
-  units: { title: "Pesquisar empresas", lead: "Consulte as empresas cadastradas.", mark: conceptIcon.unit },
-  teams: { title: "Pesquisar equipes", lead: "Consulte as equipes cadastradas.", mark: conceptIcon.team },
-  categories: { title: "Pesquisar categorias", lead: "Consulte as categorias cadastradas.", mark: conceptIcon.category },
-  norms: { title: "Pesquisar normas", lead: "Consulte as normas cadastradas.", mark: conceptIcon.norm },
+const organizationCopy: Record<string, { title: string; lead: string; mark: LucideIcon; fieldLabel?: string }> = {
+  units: { title: "Pesquisar empresas", lead: "Consulte as empresas cadastradas.", mark: conceptIcon.unit, fieldLabel: "Nome ou código de referência" },
+  teams: { title: "Pesquisar equipes", lead: "Consulte as equipes cadastradas.", mark: conceptIcon.team, fieldLabel: "Nome ou código de referência" },
+  categories: { title: "Pesquisar categorias", lead: "Consulte as categorias cadastradas.", mark: conceptIcon.category, fieldLabel: "Nome ou código de referência" },
+  norms: { title: "Pesquisar normas", lead: "Consulte as normas cadastradas.", mark: conceptIcon.norm, fieldLabel: "Nome ou código de referência" },
   holidays: { title: "Pesquisar feriados", lead: "Consulte os feriados cadastrados.", mark: conceptIcon.holiday },
   reasons: { title: "Pesquisar motivos", lead: "Consulte os motivos cadastrados.", mark: conceptIcon.reason },
+}
+
+const peopleCopy: Record<string, { title: string; lead: string; fieldLabel: string; placeholder: string }> = {
+  jobs: { title: "Pesquisar funções", lead: "Consulte as funções cadastradas.", fieldLabel: "Nome ou código de referência", placeholder: "Buscar por nome ou código de referência..." },
+  journeys: { title: "Pesquisar jornadas", lead: "Consulte as jornadas cadastradas.", fieldLabel: "Nome ou código de referência", placeholder: "Buscar por nome ou código de referência..." },
+  categories: { title: "Pesquisar categorias", lead: "Consulte as categorias cadastradas.", fieldLabel: "Nome ou código de referência", placeholder: "Buscar por nome ou código de referência..." },
 }
 
 export function CatalogList({ catalog, presentation }: { catalog: string; presentation?: "journey" | "people" | "organization" }) {
@@ -1000,9 +1074,10 @@ export function CatalogList({ catalog, presentation }: { catalog: string; presen
       }}
       empty={entry.empty}
       presentation={presentation}
-      searchTitle={organizationCopy[catalog]?.title}
-      searchLead={organizationCopy[catalog]?.lead}
-      searchPlaceholder={hasCodigo ? "Buscar por nome ou cód. ref...." : "Pesquisar"}
+      searchTitle={organizationCopy[catalog]?.title || peopleCopy[catalog]?.title}
+      searchLead={organizationCopy[catalog]?.lead || peopleCopy[catalog]?.lead}
+      searchFieldLabel={organizationCopy[catalog]?.fieldLabel || peopleCopy[catalog]?.fieldLabel || (hasCodigo ? "Nome ou código de referência" : "Pesquisar")}
+      searchPlaceholder={peopleCopy[catalog]?.placeholder || (hasCodigo ? "Buscar por nome ou código de referência..." : "Pesquisar")}
       mark={organizationCopy[catalog]?.mark ?? (catalog === "categories" ? conceptIcon.category : catalog === "jobs" ? conceptIcon.job : catalog === "journeys" ? conceptIcon.journey : undefined)}
     />
   )
@@ -1011,7 +1086,7 @@ export function CatalogList({ catalog, presentation }: { catalog: string; presen
 function CategoryValues({ classificationId, canEdit }: { classificationId: number; canEdit: boolean }) {
   const [query, setQuery] = useState("")
   const [sort, setSortState] = useState<{ key: "codigo" | "name"; dir: "asc" | "desc" } | null>(null)
-  const [pending, setPending] = useState<number | null>(null)
+  const [pending, setPending] = useState<NamedRecord | null>(null)
   const list = usePagedList<NamedRecord>("/category-values", {
     category_id: classificationId,
     ...(query.trim() ? { q: query.trim() } : {}),
@@ -1033,9 +1108,10 @@ function CategoryValues({ classificationId, canEdit }: { classificationId: numbe
     })
   }
 
-  async function remove(item: NamedRecord) {
+  async function remove() {
+    if (!pending) return
     try {
-      await removeRecord("/category-values", item.id)
+      await removeRecord("/category-values", pending.id)
       setPending(null)
       list.reload()
     } catch {
@@ -1046,82 +1122,87 @@ function CategoryValues({ classificationId, canEdit }: { classificationId: numbe
   return (
     <div className="space-y-4">
       <section className={moduleCardClass}>
-        <PeopleSearch id="classification-values-search" value={query} placeholder="Buscar por nome ou cód. ref...." onChange={setQuery} onSearch={list.reload} />
+        <PeopleSearch
+          id="classification-values-search"
+          value={query}
+          title="Pesquisar valores"
+          lead="Consulte os valores cadastrados."
+          fieldLabel="Nome ou código de referência"
+          placeholder="Buscar por nome ou código de referência..."
+          onChange={setQuery}
+          onSearch={list.reload}
+        />
       </section>
       <div className="overflow-hidden rounded-[14px] border border-ui-line bg-white shadow-[0_8px_24px_rgb(var(--ui-shadow)/0.04)]">
-        <div className="overflow-x-auto">
+        <div>
           <table className="w-full border-collapse">
+            <colgroup>
+              <col className="w-[38%]" />
+              <col />
+              <col className="w-[1%]" />
+            </colgroup>
             <thead>
               <tr className="border-b border-ui-wash">
-                <th className="w-[8.5rem] px-4 py-3 text-left font-semibold">
-                  <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ui-slate transition-colors duration-200 hover:text-ui-slate-deep" onClick={() => toggleValueSort("codigo")}>
-                    Cód. Ref.
-                    <SortArrows active={sort?.key === "codigo"} dir={sort?.dir ?? "asc"} />
-                  </button>
+                <th className="px-4 py-3 text-left align-middle font-semibold">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="w-10 shrink-0" aria-hidden />
+                    <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ui-slate transition-colors duration-200 hover:text-ui-slate-deep" onClick={() => toggleValueSort("codigo")}>
+                      Código de Referência
+                      <SortArrows active={sort?.key === "codigo"} dir={sort?.dir ?? "asc"} />
+                    </button>
+                  </div>
                 </th>
-                <th className="px-4 py-3 text-left font-semibold">
+                <th className="px-4 py-3 text-left align-middle font-semibold">
                   <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ui-slate transition-colors duration-200 hover:text-ui-slate-deep" onClick={() => toggleValueSort("name")}>
                     Nome
                     <SortArrows active={sort?.key === "name"} dir={sort?.dir ?? "asc"} />
                   </button>
                 </th>
-                <th className="w-px whitespace-nowrap px-4 py-3 text-center align-middle text-sm font-semibold text-ui-slate">Ações</th>
+                <th className="whitespace-nowrap px-4 py-3 text-center align-middle text-sm font-semibold text-ui-slate">Ações</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((item) => (
                 <tr key={item.id} className="border-b border-ui-wash transition-colors duration-200 last:border-b-0 hover:bg-brand-soft-alt motion-reduce:transition-none">
-                  <td className="px-4 py-3 align-middle text-sm font-medium text-ui-slate-deep">
-                    {(item.codigo_referencia || "").trim() || <span className="text-ui-slate-soft">—</span>}
-                  </td>
                   <td className="px-4 py-3 align-middle">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-tint text-brand-cta" aria-hidden>
                         <conceptIcon.category className="h-[18px] w-[18px]" strokeWidth={1.75} />
                       </span>
-                      <span className="block truncate font-semibold leading-5 text-ui-ink">{item.name}</span>
+                      <span className="min-w-0 truncate text-sm font-medium text-ui-slate-deep">
+                        {(item.codigo_referencia || "").trim() || <EmptyMark />}
+                      </span>
                     </div>
                   </td>
-                  <td className="w-px whitespace-nowrap px-4 py-3 text-center align-middle">
-                    {pending === item.id ? (
-                      <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                        <span className="text-sm text-ui-ink">Excluir {item.name}?</span>
-                        <Button type="button" className={moduleDangerClass} onClick={() => void remove(item)}>
-                          <Trash2 className="h-4 w-4" />
-                          Excluir
+                  <td className="px-4 py-3 align-middle">
+                    <span className="block truncate font-semibold leading-5 text-ui-ink">{item.name}</span>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-center align-middle">
+                    <div className="inline-flex justify-center gap-1.5">
+                      <ActionTip label="Visualizar">
+                        <Button asChild variant="outline" className={moduleIconClass}>
+                          <Link to={`/categories/${classificationId}/values/${item.id}`} aria-label={`Visualizar ${item.name}`}>
+                            <Eye className="h-4 w-4" strokeWidth={1.75} />
+                          </Link>
                         </Button>
-                        <Button type="button" variant="outline" className={moduleQuietClass} onClick={() => setPending(null)}>
-                          <X className="h-4 w-4" />
-                          Cancelar
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="inline-flex justify-center gap-1.5">
-                        <ActionTip label="Visualizar">
+                      </ActionTip>
+                      {canEdit ? (
+                        <ActionTip label="Editar">
                           <Button asChild variant="outline" className={moduleIconClass}>
-                            <Link to={`/categories/${classificationId}/values/${item.id}`} aria-label={`Visualizar ${item.name}`}>
-                              <Eye className="h-4 w-4" strokeWidth={1.75} />
+                            <Link to={`/categories/${classificationId}/values/${item.id}/edit`} aria-label={`Editar ${item.name}`}>
+                              <Pencil className="h-4 w-4" strokeWidth={1.75} />
                             </Link>
                           </Button>
                         </ActionTip>
-                        {canEdit ? (
-                          <ActionTip label="Editar">
-                            <Button asChild variant="outline" className={moduleIconClass}>
-                              <Link to={`/categories/${classificationId}/values/${item.id}/edit`} aria-label={`Editar ${item.name}`}>
-                                <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                              </Link>
-                            </Button>
-                          </ActionTip>
-                        ) : null}
-                        {canEdit ? (
-                          <ActionTip label="Excluir">
-                            <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir ${item.name}`} onClick={() => setPending(item.id)}>
-                              <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-                            </Button>
-                          </ActionTip>
-                        ) : null}
-                      </div>
-                    )}
+                      ) : null}
+                      {canEdit ? (
+                        <ActionTip label="Excluir">
+                          <Button type="button" variant="outline" className={moduleDangerIconClass} aria-label={`Excluir ${item.name}`} onClick={() => setPending(item)}>
+                            <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                          </Button>
+                        </ActionTip>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -1139,6 +1220,14 @@ function CategoryValues({ classificationId, canEdit }: { classificationId: numbe
           <ListPager page={list.page} pageSize={list.pageSize} total={list.total} onPage={list.setPage} onPageSize={list.setPageSize} tone="module" />
         </div>
       </div>
+      <ConfirmDeleteDialog
+        open={pending !== null}
+        title={pending ? `Excluir ${pending.name}?` : "Excluir?"}
+        description="Este valor sai da lista."
+        detail={pending?.name}
+        onClose={() => setPending(null)}
+        onConfirm={remove}
+      />
     </div>
   )
 }
@@ -1231,7 +1320,7 @@ export function CategoryValueFormPage({ mode }: { mode: "new" | "edit" | "view" 
         </div>
         {mode === "view" ? (
           <>
-            <RecordField icon={conceptIcon.category} label="Cód. Ref.">
+            <RecordField icon={conceptIcon.category} label="Código de Referência">
               {codigoReferencia.trim() ? codigoReferencia : <EmptyMark />}
             </RecordField>
             <RecordField icon={conceptIcon.category} label="Nome" wide>
@@ -1241,7 +1330,7 @@ export function CategoryValueFormPage({ mode }: { mode: "new" | "edit" | "view" 
         ) : (
         <ActionForm className="space-y-5" onSubmit={onSubmit}>
           <div className="space-y-2">
-            <Label className={moduleLabelClass} htmlFor="classification-value-codigo">Cód. Ref.</Label>
+            <Label className={moduleLabelClass} htmlFor="classification-value-codigo">Código de Referência</Label>
             <Input id="classification-value-codigo" className={moduleFieldClass} value={codigoReferencia} onChange={(event) => setCodigoReferencia(event.target.value)} maxLength={64} />
           </div>
           <div className="space-y-2">

@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
 import { Link } from "react-router-dom"
-import { ChevronRight, type LucideIcon } from "lucide-react"
+import { Check, ChevronRight, Clock, Smartphone, type LucideIcon } from "lucide-react"
 
 import { OwnClockSummary } from "@/components/workforce/OwnClockSummary"
 import { getDashboard, listRecords, type Dashboard, type Employee, type Subscription } from "@/services/workforce.service"
@@ -135,6 +135,77 @@ function BoardCard({
   )
 }
 
+function firstNameOf(fullName: string | null | undefined) {
+  const first = (fullName || "").trim().split(/\s+/).filter(Boolean)[0]
+  return first || "olá"
+}
+
+function WelcomeBanner({ name }: { name: string }) {
+  return (
+    <section className="relative overflow-hidden rounded-[22px] border border-[rgb(var(--tone-blue)/0.12)] bg-[linear-gradient(135deg,rgb(var(--info-wash))_0%,rgb(var(--tone-blue-soft))_48%,rgb(231_238_248)_100%)] px-6 py-7 shadow-[0_10px_28px_rgb(var(--info-ink)/0.06)] sm:px-8 sm:py-8">
+      <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgb(var(--tone-blue)/0.16)_0%,rgb(var(--tone-blue)/0)_70%)]" aria-hidden />
+      <div className="pointer-events-none absolute -bottom-20 right-24 h-48 w-48 rounded-full bg-[radial-gradient(circle,rgb(var(--tone-blue)/0.12)_0%,rgb(var(--tone-blue)/0)_72%)]" aria-hidden />
+      <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 max-w-xl">
+          <h2 className="text-[2rem] font-bold tracking-tight text-ui-ink sm:text-[2.35rem]">Olá, {name}!</h2>
+          <div className="mt-4 inline-flex max-w-full items-center gap-3 rounded-2xl bg-[#d4e6fb] px-4 py-3.5 sm:px-5">
+            <Smartphone className="h-5 w-5 shrink-0 text-[#24549e]" strokeWidth={1.85} aria-hidden />
+            <p className="min-w-0 text-[15px] font-semibold leading-5 text-[#15233f]">
+              Para uma melhor visualização, acesse pelo celular.
+            </p>
+          </div>
+        </div>
+        <div className="relative mx-auto flex h-[168px] w-[170px] shrink-0 items-center justify-center lg:mx-0" aria-hidden>
+          <div className="relative flex h-[148px] w-[86px] flex-col items-center rounded-[22px] border-[3px] border-[rgb(var(--tone-blue)/0.55)] bg-white shadow-[0_14px_30px_rgb(var(--info-ink)/0.14)]">
+            <span className="mt-2 h-1.5 w-10 rounded-full bg-[rgb(var(--tone-blue)/0.2)]" />
+            <span className="mt-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[rgb(var(--tone-blue)/0.12)] text-tone-blue">
+              <Clock className="h-6 w-6" strokeWidth={1.75} />
+            </span>
+            <span className="mt-4 flex h-8 w-8 items-center justify-center rounded-full bg-tone-blue text-white shadow-[0_6px_14px_rgb(var(--tone-blue)/0.28)]">
+              <Check className="h-4 w-4" strokeWidth={2.5} />
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function ShortcutCard({
+  icon: Icon,
+  title,
+  href,
+}: {
+  icon: LucideIcon
+  title: string
+  href: string
+}) {
+  return (
+    <Link
+      to={href}
+      className={cn(
+        "dashboard-card group flex items-center gap-4 rounded-[16px] border border-ui-line bg-white px-5 py-5",
+        cardShadow,
+      )}
+      style={
+        {
+          "--card-hover-shadow": greenLift.hoverShadow,
+          "--card-hover-border": "rgb(var(--tone-blue)/0.22)",
+          "--card-arrow-hover": "rgb(var(--tone-blue-soft))",
+        } as CSSProperties
+      }
+    >
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-[rgb(var(--tone-blue)/0.12)] text-tone-blue" aria-hidden>
+        <Icon className="h-5 w-5" strokeWidth={1.75} />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ui-ink">{title}</span>
+      <span className="card-arrow-wrap flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ui-line-muted text-ui-slate" aria-hidden>
+        <ChevronRight className="card-arrow h-4 w-4" strokeWidth={1.75} />
+      </span>
+    </Link>
+  )
+}
+
 function OwnAccountFoot({ showBank, quietWhenUnlinked = false }: { showBank: boolean; quietWhenUnlinked?: boolean }) {
   const personId = useAuthStore((state) => state.user?.person_id)
   const tenantId = useAuthStore((state) => state.activeTenant?.id)
@@ -168,14 +239,15 @@ function OwnAccountFoot({ showBank, quietWhenUnlinked = false }: { showBank: boo
 }
 
 function MemberHome() {
+  const fullName = useAuthStore((state) => state.user?.full_name)
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <BoardCard tone={tones.gold} icon={conceptIcon.request} title="Solicitações" href="/requests">
-          <p className="mt-1 text-sm text-brand-quiet">As suas solicitações.</p>
-        </BoardCard>
+    <div className="space-y-5">
+      <WelcomeBanner name={firstNameOf(fullName)} />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <ShortcutCard icon={conceptIcon.point} title="Minhas marcações" href="/my-punches" />
+        <ShortcutCard icon={conceptIcon.hourBank} title="Banco de horas" href="/my-hour-bank" />
+        <ShortcutCard icon={conceptIcon.request} title="Solicitações" href="/requests" />
       </div>
-      <OwnAccountFoot showBank />
     </div>
   )
 }

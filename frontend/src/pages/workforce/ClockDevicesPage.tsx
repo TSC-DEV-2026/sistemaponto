@@ -1,17 +1,23 @@
-import { MonitorSmartphone, ShieldOff, X, QrCode, Check } from "lucide-react"
+import { MonitorSmartphone, Trash2, QrCode } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { Spinner } from "@/components/ui/spinner"
 import { ListPager } from "@/components/workforce/list-controls"
-import { moduleCardClass, moduleDangerClass, modulePrimaryClass, moduleQuietClass } from "@/components/workforce/module-visual"
+import { moduleCardClass, modulePrimaryClass, moduleQuietClass } from "@/components/workforce/module-visual"
 import { issueClockCode, listClockDevices, revokeClockDevice } from "@/services/clock-device.service"
 import { canOperate } from "@/navigation"
 import { useAuthStore } from "@/store/auth.store"
 import { toastError } from "@/store/toast.store"
 import type { ClockDevice, ClockReleaseCode } from "@/types/api"
 import { cn } from "@/utils/cn"
+
+const revokeButtonClass = cn(
+  moduleQuietClass,
+  "w-full sm:w-auto hover:border-[rgb(var(--danger)/0.4)] hover:bg-[rgb(var(--danger)/0.08)] hover:text-danger",
+)
 
 function when(value: string) {
   const date = new Date(value)
@@ -34,8 +40,7 @@ export function ClockDevicesPage() {
   const [reloadKey, setReloadKey] = useState(0)
   const [issuing, setIssuing] = useState(false)
   const [code, setCode] = useState<ClockReleaseCode | null>(null)
-  const [pendingId, setPendingId] = useState<number | null>(null)
-  const [revoking, setRevoking] = useState(false)
+  const [pending, setPending] = useState<ClockDevice | null>(null)
 
   useEffect(() => {
     if (!role || canEdit) return
@@ -76,16 +81,14 @@ export function ClockDevicesPage() {
     }
   }
 
-  async function revoke(id: number) {
-    setRevoking(true)
+  async function revoke() {
+    if (!pending) return
     try {
-      await revokeClockDevice(id)
-      setPendingId(null)
+      await revokeClockDevice(pending.id)
+      setPending(null)
       setReloadKey((current) => current + 1)
     } catch {
       // O interceptor já avisou o erro.
-    } finally {
-      setRevoking(false)
     }
   }
 
@@ -141,23 +144,10 @@ export function ClockDevicesPage() {
                   <span className="block truncate font-semibold text-ui-ink">{item.public_id}</span>
                   <span className="mt-[3px] block truncate text-sm text-ui-slate">Liberado em {when(item.created_at)}</span>
                 </span>
-                {pendingId === item.id ? (
-                  <span className="flex shrink-0 gap-2">
-                    <Button type="button" className={moduleQuietClass} disabled={revoking} onClick={() => setPendingId(null)}>
-                      <X className="h-4 w-4" />
-                      Cancelar
-                    </Button>
-                    <Button type="button" className={moduleDangerClass} disabled={revoking} onClick={() => revoke(item.id)}>
-                      <Check className="h-4 w-4" />
-                      {revoking ? "Revogando" : "Confirmar"}
-                    </Button>
-                  </span>
-                ) : (
-                  <Button type="button" className={cn(moduleDangerClass, "w-full sm:w-auto")} onClick={() => setPendingId(item.id)}>
-                    <ShieldOff className="h-4 w-4" />
-                    Revogar
-                  </Button>
-                )}
+                <Button type="button" variant="outline" className={revokeButtonClass} onClick={() => setPending(item)}>
+                  <Trash2 className="h-4 w-4" />
+                  Excluir
+                </Button>
               </li>
             ))}
           </ul>
@@ -168,6 +158,14 @@ export function ClockDevicesPage() {
           </div>
         ) : null}
       </section>
+      <ConfirmDeleteDialog
+        open={pending !== null}
+        title="Excluir este aparelho?"
+        description="O aparelho perde a liberação nesta organização."
+        detail={pending?.public_id}
+        onClose={() => setPending(null)}
+        onConfirm={revoke}
+      />
     </div>
   )
 }

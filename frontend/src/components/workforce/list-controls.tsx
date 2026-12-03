@@ -206,6 +206,7 @@ export function usePagedList<T>(path: string, filters: ListParams, enabled = tru
       setPage(1)
     },
     items,
+    setItems,
     total,
     loading,
     error,

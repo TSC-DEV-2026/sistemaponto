@@ -15,11 +15,9 @@ export function ChangePasswordPage() {
   const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirm, setConfirm] = useState("")
-  const [message, setMessage] = useState("")
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    setMessage("")
     if (newPassword !== confirm) {
       toastError("A confirmação não confere com a senha nova.")
       return
@@ -29,7 +27,6 @@ export function ChangePasswordPage() {
       setCurrentPassword("")
       setNewPassword("")
       setConfirm("")
-      setMessage("Senha alterada.")
     } catch {
       // O interceptor já avisou o erro.
     }
@@ -62,7 +59,6 @@ export function ChangePasswordPage() {
             <PasswordField id="confirm" className={moduleFieldClass} autoComplete="new-password" minLength={8} maxLength={72} value={confirm} onChange={(event) => setConfirm(event.target.value)} required />
           </div>
         </div>
-        {message ? <p className="text-sm text-brand-cta">{message}</p> : null}
         <div className="flex justify-end">
           <Button type="submit" className={modulePrimaryClass}>
             <Save className="h-4 w-4" />

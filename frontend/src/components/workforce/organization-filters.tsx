@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react"
+import { Check, RotateCcw, X } from "lucide-react"
+import { useEffect, useId, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 
 import { Label } from "@/components/ui/label"
 import { SiteSelect } from "@/components/ui/site-select"
@@ -9,6 +11,7 @@ import { loadCategories, type CategoryRecord } from "@/components/workforce/Clas
 import { listRecords, type NamedRecord } from "@/services/workforce.service"
 import { toastError } from "@/store/toast.store"
 import { conceptIcon } from "@/utils/concept-icons"
+import { cn } from "@/utils/cn"
 
 const situationOptions = [
   { value: "", label: "Todas" },
@@ -179,12 +182,14 @@ export function useOrganizationFilters(enabled: boolean) {
 export function OrganizationFilterFields({
   idPrefix,
   filters,
+  layout = "grid",
 }: {
   idPrefix: string
   filters: ReturnType<typeof useOrganizationFilters>
+  layout?: "grid" | "stack"
 }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className={layout === "stack" ? "grid grid-cols-1 gap-4" : "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"}>
       <div className="min-w-0 space-y-2">
         <Label className={moduleLabelClass} htmlFor={`${idPrefix}-unit`}>Empresa</Label>
         <PlaceCombobox id={`${idPrefix}-unit`} icon={conceptIcon.unit} options={filters.units} selected={filters.unitIds} emptyLabel="Todas" searchPlaceholder="Pesquisar empresa" emptyResult="Nenhuma empresa encontrada." searchPath="/units" extendSearch={filters.units.length >= 100} loading={!filters.ready} onChange={filters.changeUnits} />
@@ -210,5 +215,118 @@ export function OrganizationFilterFields({
         <SiteSelect id={`${idPrefix}-situation`} value={filters.situation} className="h-[50px]" icon={conceptIcon.situation} options={situationOptions} onChange={filters.setSituation} />
       </div>
     </div>
+  )
+}
+
+export function OrganizationFiltersDrawer({
+  open,
+  idPrefix,
+  filters,
+  onClose,
+}: {
+  open: boolean
+  idPrefix: string
+  filters: ReturnType<typeof useOrganizationFilters>
+  onClose: () => void
+}) {
+  const titleId = useId()
+  const [present, setPresent] = useState(false)
+  const [phase, setPhase] = useState<"in" | "out">("in")
+  const closeRef = useRef(onClose)
+  const phaseRef = useRef(phase)
+  closeRef.current = onClose
+  phaseRef.current = phase
+
+  useEffect(() => {
+    if (open) {
+      setPhase("in")
+      setPresent(true)
+      return
+    }
+    if (!present) return
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setPresent(false)
+      return
+    }
+    setPhase("out")
+  }, [open, present])
+
+  useEffect(() => {
+    if (!present) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        closeRef.current()
+      }
+    }
+    document.addEventListener("keydown", onKey)
+    const previous = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.removeEventListener("keydown", onKey)
+      document.body.style.overflow = previous
+    }
+  }, [present])
+
+  if (!present) return null
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <div
+        className={cn("absolute inset-0 bg-[rgb(var(--ui-shadow)/0.45)]", phase === "in" ? "category-drawer-shade-in" : "category-drawer-shade-out")}
+        onMouseDown={() => {
+          if (phaseRef.current === "in") onClose()
+        }}
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={cn(
+          "relative flex h-full w-full max-w-[440px] flex-col bg-white shadow-[0_24px_64px_rgb(var(--ui-shadow)/0.18)]",
+          phase === "in" ? "category-drawer-in" : "category-drawer-out",
+        )}
+        onAnimationEnd={(event) => {
+          if (event.target !== event.currentTarget) return
+          if (event.animationName === "category-drawer-out" && phaseRef.current === "out") setPresent(false)
+        }}
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-ui-line px-5 py-4">
+          <h2 id={titleId} className="text-lg font-semibold text-ui-ink">
+            Filtros adicionais
+          </h2>
+          <button
+            type="button"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ui-slate transition-colors duration-200 hover:bg-ui-paper hover:text-ui-ink-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cta/30 motion-reduce:transition-none"
+            aria-label="Fechar"
+            onClick={onClose}
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+          <OrganizationFilterFields idPrefix={idPrefix} filters={filters} layout="stack" />
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-ui-line bg-white px-5 py-4">
+          <button
+            type="button"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] border border-ui-line-strong bg-white px-4 text-sm font-semibold text-ui-ink shadow-[0_2px_6px_rgb(var(--ui-shadow)/0.06)] transition-[background-color,border-color] duration-200 hover:border-ui-line-hover hover:bg-ui-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cta/30 motion-reduce:transition-none"
+            onClick={() => filters.reset()}
+          >
+            <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            Limpar
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-11 min-w-[168px] items-center justify-center gap-2 rounded-[10px] bg-[rgb(var(--brand-cta))] px-5 text-sm font-semibold text-white shadow-[0_8px_20px_rgb(var(--brand-cta)/0.28)] transition-[background-color,box-shadow] duration-200 hover:bg-[rgb(var(--brand-cta-hover))] hover:shadow-[0_10px_24px_rgb(var(--brand-cta)/0.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cta/30 active:translate-y-px motion-reduce:transition-none motion-reduce:active:translate-y-0"
+            onClick={onClose}
+          >
+            <Check className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            Aplicar filtros
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }

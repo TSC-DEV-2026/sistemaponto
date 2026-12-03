@@ -25,6 +25,7 @@ export type NavItem = {
   staffOnly?: boolean
   hideFromAdmin?: boolean
   member?: boolean
+  memberOnly?: boolean
 }
 
 export type NavGroup = {
@@ -52,6 +53,8 @@ export function routeAllowed(role: string | null | undefined, pathname: string) 
       pathname === "/" ||
       pathname === "/settings" ||
       pathname === "/change-password" ||
+      pathname === "/my-punches" ||
+      pathname === "/my-hour-bank" ||
       pathname === "/requests" ||
       pathname.startsWith("/requests/") ||
       pathname === "/notices" ||
@@ -62,6 +65,44 @@ export function routeAllowed(role: string | null | undefined, pathname: string) 
 }
 
 export const navGroups: NavGroup[] = [
+  {
+    label: "Meu ponto",
+    items: [
+      {
+        to: "/my-punches",
+        label: "Minhas marcações",
+        icon: conceptIcon.point,
+        member: true,
+        memberOnly: true,
+        lead: "Histórico das suas marcações.",
+        sections: [],
+      },
+      {
+        to: "/my-hour-bank",
+        label: "Banco de horas",
+        icon: conceptIcon.hourBank,
+        member: true,
+        memberOnly: true,
+        lead: "Saldo do seu banco de horas.",
+        sections: [],
+      },
+      {
+        to: "/requests",
+        label: "Solicitações",
+        icon: conceptIcon.request,
+        member: true,
+        memberOnly: true,
+        lead: "Caixa de entrada. Uma solicitação pendente não altera o ponto.",
+        sections: [
+          { title: "Todas", text: "0" },
+          { title: "Pendentes", text: "0 ajustes, 0 abonos, 0 atestados." },
+          { title: "Aprovadas", text: "0" },
+          { title: "Recusadas", text: "0" },
+          { title: "Canceladas", text: "0" },
+        ],
+      },
+    ],
+  },
   {
     label: "Operação",
     items: [
@@ -93,7 +134,6 @@ export const navGroups: NavGroup[] = [
         to: "/requests",
         label: "Solicitações",
         icon: conceptIcon.request,
-        member: true,
         lead: "Caixa de entrada. Uma solicitação pendente não altera o ponto.",
         sections: [
           { title: "Todas", text: "0" },

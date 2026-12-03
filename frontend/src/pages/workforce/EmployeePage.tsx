@@ -5,12 +5,13 @@ import { Link, useNavigate, useParams } from "react-router-dom"
 
 import { BackLink } from "@/components/ui/back-link"
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { Label } from "@/components/ui/label"
 import { ListPlaceholder } from "@/components/ui/list-placeholder"
 import { SiteSelect } from "@/components/ui/site-select"
 import { SlidingHighlight } from "@/components/ui/sliding-highlight"
 import { Spinner } from "@/components/ui/spinner"
-import { moduleDangerClass, moduleLabelClass, moduleQuietClass } from "@/components/workforce/module-visual"
+import { moduleLabelClass } from "@/components/workforce/module-visual"
 import { ListPager, usePagedList } from "@/components/workforce/list-controls"
 import { EmployeePunchPanel } from "@/components/workforce/EmployeePunchPanel"
 import { DocumentLink } from "@/components/workforce/TimeOffFields"
@@ -476,19 +477,6 @@ export function EmployeePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <BackLink to="/staff?tab=employees" appearance="detail" />
         {canEdit ? (
-          confirmDelete ? (
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <span className="text-sm text-ui-ink-strong">Excluir {personName}?</span>
-              <Button type="button" className={moduleDangerClass} onClick={removeEmployee}>
-                <Trash2 className="h-4 w-4" />
-                Excluir
-              </Button>
-              <Button type="button" variant="outline" className={moduleQuietClass} onClick={() => setConfirmDelete(false)}>
-                <X className="h-4 w-4" />
-                Cancelar
-              </Button>
-            </div>
-          ) : (
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Button asChild variant="outline" className="h-10 gap-2 rounded-[10px] border-ui-line bg-white px-3.5 text-sm font-semibold text-ui-ink-strong shadow-[0_2px_6px_rgb(var(--ui-shadow)/0.04)] transition-[background-color,border-color,color] duration-200 hover:border-brand-cta/25 hover:bg-brand-tint hover:text-brand-ink-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cta/30 motion-reduce:transition-none">
                 <Link to={`/employees/${id}/edit`}>
@@ -501,9 +489,16 @@ export function EmployeePage() {
                 Excluir
               </Button>
             </div>
-          )
         ) : null}
       </div>
+      <ConfirmDeleteDialog
+        open={confirmDelete}
+        title={`Excluir ${personName}?`}
+        description="Este funcionário sai da lista."
+        detail={personName}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={removeEmployee}
+      />
       <section className="relative min-h-[120px] w-full min-w-0 overflow-hidden rounded-[16px] border border-brand-field bg-[linear-gradient(105deg,rgb(var(--brand-soft-alt))_0%,rgb(var(--brand-wash))_46%,rgb(var(--brand-field-mid))_100%)] px-5 py-5 shadow-[0_1px_2px_rgb(var(--ui-shadow-alt)/0.04),0_10px_28px_rgb(var(--ui-shadow-alt)/0.06)] md:px-6">
         <span className="pointer-events-none absolute right-8 top-1/2 hidden h-[72px] w-[72px] -translate-y-1/2 md:block" aria-hidden>
           <span className="absolute left-1/2 top-1/2 h-[180px] w-[180px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgb(var(--brand-glow))_0%,rgb(var(--brand-glow)/0.45)_38%,rgb(var(--brand-glow)/0)_72%)] blur-xl" />

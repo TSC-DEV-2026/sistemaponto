@@ -15,7 +15,7 @@ import { momentsOf } from "@/components/workforce/PunchDay"
 import { CertificatePhotoField, emptyTimeOff, TimeOffFields, timeOffBody, type TimeOffDraft } from "@/components/workforce/TimeOffFields"
 import { createRecord, listRecords, uploadCertificatePhoto, type Employee, type NamedRecord } from "@/services/workforce.service"
 import { useAuthStore } from "@/store/auth.store"
-import { toastError } from "@/store/toast.store"
+import { toastError, toastWarning } from "@/store/toast.store"
 import { cn } from "@/utils/cn"
 import { manualTimeOffKinds, requestKindLabel } from "@/utils/labels"
 
@@ -39,9 +39,7 @@ export function RequestFormPage() {
   const navigate = useNavigate()
   const personId = useAuthStore((state) => state.user?.person_id)
   const tenantId = useAuthStore((state) => state.activeTenant?.id)
-  const [ready, setReady] = useState(false)
   const [allowed, setAllowed] = useState(false)
-  const [blocked, setBlocked] = useState("")
   const [reasons, setReasons] = useState<NamedRecord[]>([])
   const [flow, setFlow] = useState<"adjustment" | "absence">("adjustment")
   const [day, setDay] = useState("")
@@ -58,8 +56,7 @@ export function RequestFormPage() {
     let active = true
     if (!personId) {
       setAllowed(false)
-      setBlocked("Seu acesso não está ligado a um funcionário.")
-      setReady(true)
+      toastWarning("Seu acesso não está ligado a um funcionário.")
       return
     }
     listRecords<Employee>("/employees", { page: 1, limit: 1, person_id: personId })
@@ -68,22 +65,18 @@ export function RequestFormPage() {
         const employee = page.items[0]
         if (!employee) {
           setAllowed(false)
-          setBlocked("Seu acesso não está ligado a um funcionário.")
+          toastWarning("Seu acesso não está ligado a um funcionário.")
         } else if (employee.situation === "dismissed") {
           setAllowed(false)
-          setBlocked("Funcionário desligado.")
+          toastWarning("Funcionário desligado.")
         } else {
           setAllowed(true)
-          setBlocked("")
         }
       })
       .catch((caught: unknown) => {
         if (!active) return
         setAllowed(false)
         toastError(caught instanceof Error ? caught.message : "Não foi possível abrir a solicitação.")
-      })
-      .finally(() => {
-        if (active) setReady(true)
       })
     return () => {
       active = false
@@ -179,7 +172,6 @@ export function RequestFormPage() {
   return (
     <div className="w-full min-w-0 space-y-5">
       <BackLink to="/requests" appearance="detail" />
-      {ready && blocked ? <p className="text-sm text-brand-muted">{blocked}</p> : null}
       {allowed ? (
         <>
           <section className={requestCardClass}>

@@ -525,6 +525,7 @@ class RequestEventOut(BaseModel):
 class RequestOut(BaseModel):
     id: int
     employee_id: int
+    full_name: str
     kind: str
     status: str
     reason_id: int | None

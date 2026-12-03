@@ -1,5 +1,5 @@
 import { Clock, X, Pencil, RotateCcw, Scale, Plus, Save } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
 import { Button } from "@/components/ui/button"
@@ -12,7 +12,7 @@ import { PunchCorrectionForm } from "@/components/workforce/PunchDay"
 import { moduleLabelClass, modulePrimaryClass, moduleQuietClass, moduleTextClass } from "@/components/workforce/module-visual"
 import { DocumentLink, emptyTimeOff, TimeOffFields, timeOffBody, type TimeOffDraft } from "@/components/workforce/TimeOffFields"
 import { createRecord, listRecords, uploadCertificatePhoto, type NamedRecord, type Punch, type TimeResult } from "@/services/workforce.service"
-import { toastError } from "@/store/toast.store"
+import { toastError, toastWarning } from "@/store/toast.store"
 import { cn } from "@/utils/cn"
 import { punchOrigin, showClock, showDuration } from "@/utils/labels"
 
@@ -97,6 +97,17 @@ function DayPunches({ employeeId, day, locked, onRestored }: { employeeId: numbe
   const adjusted = current.some((item) => adjustmentSources.has(item.source))
   const reasonId = current.find((item) => item.reason_id)?.reason_id
   const reason = reasons.find((item) => item.id === reasonId)?.name
+  const warned = useRef(false)
+
+  useEffect(() => {
+    warned.current = false
+  }, [employeeId, day, reload])
+
+  useEffect(() => {
+    if (!items || !adjusted || warned.current) return
+    warned.current = true
+    toastWarning(`Este dia foi ajustado. As marcações abaixo substituem o que a pessoa registrou.${reason ? ` Motivo: ${reason}.` : ""}`)
+  }, [items, adjusted, reason])
 
   async function undo() {
     setRestoring(true)
@@ -121,11 +132,7 @@ function DayPunches({ employeeId, day, locked, onRestored }: { employeeId: numbe
   return (
     <div className="space-y-3">
       {adjusted ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-warn-glow bg-warn-wash px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-warn-deep">
-            Este dia foi ajustado. As marcações abaixo substituem o que a pessoa registrou.
-            {reason ? ` Motivo: ${reason}.` : ""}
-          </p>
+        <div className="flex justify-end">
           <Button type="button" variant="outline" className={cn(moduleQuietClass, "h-10 shrink-0")} disabled={restoring || locked} onClick={() => void undo()}>
             {restoring ? <Spinner className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
             Desfazer ajuste

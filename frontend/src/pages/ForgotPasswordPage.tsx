@@ -9,14 +9,11 @@ import { forgotPassword } from "@/services/auth.service"
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState("")
-  const [message, setMessage] = useState("")
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    setMessage("")
     try {
-      const result = await forgotPassword(email.trim())
-      setMessage(result.message)
+      await forgotPassword(email.trim())
     } catch {
       // O interceptor já avisou o erro.
     }
@@ -28,7 +25,6 @@ export function ForgotPasswordPage() {
         <FieldBlock id="email" label="E-mail" icon={Mail}>
           <Input id="email" type="email" autoComplete="email" placeholder="Digite seu e-mail" value={email} onChange={(event) => setEmail(event.target.value)} required />
         </FieldBlock>
-        {message ? <p className="mt-4 text-sm leading-6 text-ui-body" role="status">{message}</p> : null}
         <Button type="submit" className={authButtonClass}>
           Enviar
           <ArrowRight className="h-4 w-4" aria-hidden />

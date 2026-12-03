@@ -52,7 +52,7 @@ export function JourneySchedule({
   return (
     <>
       <dl className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
-        <InfoTile icon={FileText} label="Cód. Ref.">{codigoReferencia?.trim() ? codigoReferencia : <EmptyMark />}</InfoTile>
+        <InfoTile icon={FileText} label="Código de Referência">{codigoReferencia?.trim() ? codigoReferencia : <EmptyMark />}</InfoTile>
         <InfoTile icon={Clock} label="Nome">{name?.trim() ? name : <EmptyMark />}</InfoTile>
         <InfoTile icon={FileText} label="Observação">
           <span className="whitespace-pre-wrap">{note?.trim() ? note : <EmptyMark />}</span>

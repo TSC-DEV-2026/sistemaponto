@@ -1,14 +1,15 @@
-import { Save, Shield, Trash2, X } from "lucide-react"
+import { Save, Shield, Trash2 } from "lucide-react"
 import { FormEvent, useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 
 import { ActionForm } from "@/components/ui/action-form"
 import { BackLink } from "@/components/ui/back-link"
 import { Button } from "@/components/ui/button"
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { Label } from "@/components/ui/label"
 import { SiteSelect } from "@/components/ui/site-select"
 import { Spinner } from "@/components/ui/spinner"
-import { moduleCardClass, moduleDangerClass, moduleLabelClass, modulePrimaryClass, moduleQuietClass } from "@/components/workforce/module-visual"
+import { moduleCardClass, moduleDangerClass, moduleLabelClass, modulePrimaryClass } from "@/components/workforce/module-visual"
 import { getMembership, removeMembership, updateMembership } from "@/services/membership.service"
 import { useAuthStore } from "@/store/auth.store"
 import { toastError } from "@/store/toast.store"
@@ -115,24 +116,10 @@ export function MembershipDetailPage() {
               <SiteSelect id="role" value={role} className="h-12" options={roleOptions} onChange={setRole} />
             </div>
             <div className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-end">
-              {pending ? (
-                <>
-                  <span className="text-sm text-ui-ink">Excluir {name}?</span>
-                  <Button type="button" className={cn(moduleDangerClass, "h-11 px-4")} onClick={() => void onDelete()}>
-                    <Trash2 className="h-4 w-4" />
-                    Excluir
-                  </Button>
-                  <Button type="button" variant="outline" className={cn(moduleQuietClass, "h-11 px-4")} onClick={() => setPending(false)}>
-                    <X className="h-4 w-4" />
-                    Cancelar
-                  </Button>
-                </>
-              ) : (
-                <Button type="button" className={cn(moduleDangerClass, "h-11 px-4")} onClick={() => setPending(true)}>
-                  <Trash2 className="h-4 w-4" />
-                  Excluir
-                </Button>
-              )}
+              <Button type="button" className={cn(moduleDangerClass, "h-11 px-4")} onClick={() => setPending(true)}>
+                <Trash2 className="h-4 w-4" />
+                Excluir
+              </Button>
               <Button type="submit" className={modulePrimaryClass}>
                 <Save className="h-4 w-4" />
                 Salvar
@@ -151,6 +138,14 @@ export function MembershipDetailPage() {
           </div>
         ) : null}
       </section>
+      <ConfirmDeleteDialog
+        open={pending}
+        title={`Excluir ${name}?`}
+        description="Este acesso sai da organização."
+        detail={name}
+        onClose={() => setPending(false)}
+        onConfirm={onDelete}
+      />
     </div>
   )
 }

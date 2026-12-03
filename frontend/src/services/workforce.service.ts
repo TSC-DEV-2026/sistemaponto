@@ -139,6 +139,7 @@ export type RequestEvent = {
 export type TimeRequest = {
   id: number
   employee_id: number
+  full_name: string
   kind: string
   status: string
   reason_id: number | null

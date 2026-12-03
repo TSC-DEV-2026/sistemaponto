@@ -10,7 +10,7 @@ export type Catalog = {
   kind?: string
 }
 
-const codigoField: CatalogField = { name: "codigo_referencia", label: "Cód. Ref.", type: "text" }
+const codigoField: CatalogField = { name: "codigo_referencia", label: "Código de Referência", type: "text" }
 
 export const catalogs: Record<string, Catalog> = {
   journeys: {

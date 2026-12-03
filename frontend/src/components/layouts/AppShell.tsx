@@ -167,6 +167,7 @@ export function AppShell() {
                 if (item.adminOnly && user?.role !== "admin") return false
                 if (item.hideFromAdmin && user?.role === "admin") return false
                 if (item.staffOnly && user?.role !== "admin" && user?.role !== "manager") return false
+                if (item.memberOnly && user?.role !== "member") return false
                 if (user?.role === "member" && !item.member) return false
                 return true
               })

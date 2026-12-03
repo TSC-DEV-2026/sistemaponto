@@ -243,7 +243,7 @@ export function JourneyRecordPage({ mode }: { mode: "new" | "edit" | "view" }) {
           </div>
         </div>
         <div className="space-y-2">
-          <Label className={moduleLabelClass} htmlFor="journey-codigo">Cód. Ref.</Label>
+          <Label className={moduleLabelClass} htmlFor="journey-codigo">Código de Referência</Label>
           <Input id="journey-codigo" className={moduleFieldClass} value={codigoReferencia} onChange={(event) => setCodigoReferencia(event.target.value)} maxLength={64} />
         </div>
         <div className="space-y-2">

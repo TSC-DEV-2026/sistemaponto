@@ -1358,14 +1358,25 @@ class WorkforceService:
 
     def list_requests(self, scope: Scope, page: int, limit: int, equals: dict):
         rows, total = self._scoped_list(scope, TimeRequest, page, limit, equals)
-        return [self._request_out(row, events, punches) for row, events, punches in self._with_events(rows)], total
+        packed = self._with_events(rows)
+        names = self._employee_names(scope.tenant_id, [row.employee_id for row, _, _ in packed])
+        return [
+            self._request_out(row, events, punches, full_name=names.get(row.employee_id, "Não informado"))
+            for row, events, punches in packed
+        ], total
 
     def get_request(self, scope: Scope, row_id: int) -> dict:
         row = self._row(TimeRequest, scope, row_id)
         self._visible(scope, row.employee_id)
         events = self.repo.events_for([row.id]).get(row.id, [])
         punches = self.repo.request_punches_for([row.id]).get(row.id, [])
-        return self._request_out(row, events, punches)
+        names = self._employee_names(scope.tenant_id, [row.employee_id])
+        return self._request_out(
+            row,
+            events,
+            punches,
+            full_name=names.get(row.employee_id, "Não informado"),
+        )
 
     def create_request(self, scope: Scope, data: dict) -> dict:
         employee = self._own_employee(scope)
@@ -4583,7 +4594,20 @@ class WorkforceService:
             )
         )
 
-    def _request_out(self, row: TimeRequest, events: list, punches: list | None = None) -> dict:
+    def _employee_names(self, tenant_id: int, employee_ids: list[int]) -> dict[int, str]:
+        ids = sorted({employee_id for employee_id in employee_ids if employee_id})
+        if not ids:
+            return {}
+        return {row.id: row.full_name for row in self.repo.rows_in(Employee, tenant_id, ids)}
+
+    def _request_out(
+        self,
+        row: TimeRequest,
+        events: list,
+        punches: list | None = None,
+        *,
+        full_name: str = "Não informado",
+    ) -> dict:
         stored = list(punches or [])
         moments = [item.occurred_at for item in stored]
         if not moments and row.kind == "adjustment" and row.occurred_at is not None:
@@ -4591,6 +4615,7 @@ class WorkforceService:
         return {
             "id": row.id,
             "employee_id": row.employee_id,
+            "full_name": full_name,
             "kind": row.kind,
             "status": row.status,
             "reason_id": row.reason_id,
