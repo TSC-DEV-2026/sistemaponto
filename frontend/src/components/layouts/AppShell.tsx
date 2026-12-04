@@ -3,6 +3,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react"
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom"
 
 import { AppHeader } from "@/components/layouts/AppHeader"
+import { SupportChatBubble } from "@/components/support/SupportChatBubble"
 import { dashboardItem, navGroups, routeAllowed, type NavItem } from "@/navigation"
 import { useAuthStore } from "@/store/auth.store"
 
@@ -190,6 +191,7 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
+      <SupportChatBubble />
     </div>
   )
 }

@@ -10,7 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.middleware import CsrfMiddleware, SecurityHeadersMiddleware
 from app.api.openapi import install_docs_security
-from app.api.routes import auth, clock_devices, memberships, meta, tenants, workforce
+from app.api.routes import auth, clock_devices, memberships, meta, support, tenants, workforce
 from app.core.config import settings
 from app.core.exceptions import AppError
 from app.core.limiter import limiter
@@ -70,6 +70,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router, prefix="/api/v1")
     app.include_router(tenants.router, prefix="/api/v1")
     app.include_router(memberships.router, prefix="/api/v1")
+    app.include_router(support.router, prefix="/api/v1")
     app.include_router(meta.router, prefix="/api/v1")
     for router in workforce.routers:
         app.include_router(router, prefix="/api/v1")

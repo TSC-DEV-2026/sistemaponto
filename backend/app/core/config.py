@@ -19,6 +19,11 @@ class Settings(BaseSettings):
     AUTHENTICATOR_BASE_URL: str = "http://localhost:8001"
     AUTHENTICATOR_API_KEY: str
 
+    HELPER_BASE_URL: str = "http://localhost:8004"
+    HELPER_API_KEY: str = ""
+    # URL que o browser usa para falar com a API do Helper (pode ser a mesma da BASE)
+    HELPER_PUBLIC_URL: str = "http://localhost:8004"
+
     R2_ACCOUNT_ID: str = ""
     R2_ACCESS_KEY_ID: str = ""
     R2_SECRET_ACCESS_KEY: str = ""
