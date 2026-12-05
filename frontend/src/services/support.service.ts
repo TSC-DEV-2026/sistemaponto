@@ -28,7 +28,7 @@ export type SupportConversation = {
   requester_person_id: number
   requester_name: string | null
   company_label: string | null
-  status: "open" | "resolved" | "closed"
+  status: "open" | "closed"
   assignee_person_id: number | null
   assignee_name: string | null
   last_message_preview: string | null
