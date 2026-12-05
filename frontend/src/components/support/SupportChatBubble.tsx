@@ -166,7 +166,7 @@ export function SupportChatBubble() {
     try {
       const updated = await support.closeConversation(session, conversation.id)
       setConversation({ ...conversation, ...updated })
-      toastSuccess("Atendimento encerrado.")
+      toastSuccess("Atendimento fechado.")
     } catch (error) {
       toastError(apiErrorMessage(error))
     } finally {
@@ -175,7 +175,7 @@ export function SupportChatBubble() {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>, action: () => void) {
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault()
       action()
     }
@@ -190,7 +190,7 @@ export function SupportChatBubble() {
     setMode("idle")
   }
 
-  const ended = conversation?.status === "closed" || conversation?.status === "resolved"
+  const ended = conversation?.status === "closed"
   const company = user.active_tenant.name
 
   const panel = open
@@ -211,7 +211,7 @@ export function SupportChatBubble() {
               <p className="p-6 text-center text-sm text-ui-slate">Carregando…</p>
             ) : mode === "compose" ? (
               <form className="space-y-3 p-4" onSubmit={startChat}>
-                <p className="text-sm text-ui-ink">Descreva o que você precisa. A empresa já vai junto automaticamente.</p>
+                <p className="text-sm text-ui-ink">Descreva o que você precisa.</p>
                 <textarea
                   className="min-h-[7rem] w-full rounded-xl border border-ui-line bg-white px-3 py-2 text-sm outline-none ring-brand-cta/30 focus:ring-2"
                   placeholder="Ex.: preciso de ajuda com o fechamento do mês…"
@@ -277,9 +277,7 @@ export function SupportChatBubble() {
                 </div>
                 {ended ? (
                   <div className="space-y-2 border-t border-ui-line p-3">
-                    <p className="text-center text-xs text-ui-slate">
-                      {conversation?.status === "closed" ? "Atendimento encerrado." : "Atendimento resolvido."}
-                    </p>
+                    <p className="text-center text-xs text-ui-slate">Atendimento fechado.</p>
                     <Button
                       type="button"
                       variant="outline"
