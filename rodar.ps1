@@ -154,8 +154,8 @@ if (Test-Listening 8003) {
     Write-Host "A porta 8003 já está em uso. Feche o backend que estiver rodando e tente de novo."
     exit 1
 }
-if (Test-Listening 5175) {
-    Write-Host "A porta 5175 já está em uso. Feche o site que estiver rodando e tente de novo."
+if (Test-Listening 5176) {
+    Write-Host "A porta 5176 já está em uso. Feche o site que estiver rodando e tente de novo."
     exit 1
 }
 
@@ -366,7 +366,7 @@ try {
     $frontend = Start-Dev "$env:ComSpec" @("/c", "npm run dev") (Join-Path $root "frontend")
     Write-Host ""
     Write-Host "Backend: http://127.0.0.1:8003"
-    Write-Host "Site:    http://localhost:5175"
+    Write-Host "Site:    http://localhost:5176"
     Write-Host ""
     Write-Host "O backend fica em outra janela, e o log dele aparece lá."
     Write-Host "Se essa janela fechar, ela abre de novo."
