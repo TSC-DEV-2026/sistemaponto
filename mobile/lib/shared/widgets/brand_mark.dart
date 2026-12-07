@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// Marca no estilo da sidebar do site: fundo escuro, "sistema" branco, "ponto" claro.
+/// Marca no estilo da sidebar do site: fundo escuro, "Sistema" branco, "Ponto" claro.
 class BrandMarkBanner extends StatelessWidget {
   const BrandMarkBanner({super.key});
 
@@ -22,10 +22,10 @@ class BrandMarkBanner extends StatelessWidget {
           child: Center(
             child: Text.rich(
               TextSpan(
-                text: 'sistema',
+                text: 'Sistema',
                 style: base,
                 children: [
-                  TextSpan(text: 'ponto', style: base?.copyWith(color: BrandColors.wordmarkOnDark)),
+                  TextSpan(text: 'Ponto', style: base?.copyWith(color: BrandColors.wordmarkOnDark)),
                 ],
               ),
               textAlign: TextAlign.center,

@@ -1,6 +1,6 @@
 {
-    "name": "sistemaponto",
-    "short_name": "sistemaponto",
+    "name": "SistemaPonto",
+    "short_name": "SistemaPonto",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

@@ -45,7 +45,7 @@ def create_app() -> FastAPI:
     redoc = None if settings.is_production else "/redoc"
     openapi = None if settings.is_production else "/openapi.json"
     app = FastAPI(
-        title="sistemaponto",
+        title="SistemaPonto",
         lifespan=lifespan,
         docs_url=docs,
         redoc_url=redoc,

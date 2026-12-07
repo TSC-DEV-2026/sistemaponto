@@ -120,7 +120,7 @@ export function headingFor(pathname: string, search = ""): PageHeading {
       bestScore = value
     }
   }
-  if (!best) return { title: "sistemaponto", subtitle: "" }
+  if (!best) return { title: "SistemaPonto", subtitle: "" }
   if (best.path === "/occurrences/new") {
     const kind = new URLSearchParams(search).get("kind") || new URLSearchParams(search).get("tipo") || ""
     const title = occurrenceNewLabel[occurrenceKindOf(kind)] || occurrenceNewLabel[kind]
