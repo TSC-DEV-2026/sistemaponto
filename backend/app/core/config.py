@@ -12,17 +12,17 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
     ENVIRONMENT: str = "development"
-    CORS_ORIGINS: str = "http://localhost:5175"
-    PUBLIC_APP_URL: str = "http://localhost:5175"
+    CORS_ORIGINS: str = "http://localhost:5176"
+    PUBLIC_APP_URL: str = "http://localhost:5176"
     COOKIE_SECURE: bool = False
     COOKIE_SAMESITE: str = "lax"
-    AUTHENTICATOR_BASE_URL: str = "http://localhost:8001"
+    AUTHENTICATOR_BASE_URL: str = "http://localhost:8000"
     AUTHENTICATOR_API_KEY: str
 
-    HELPER_BASE_URL: str = "http://localhost:8004"
+    HELPER_BASE_URL: str = "http://localhost:8001"
     HELPER_API_KEY: str = ""
     # URL que o browser usa para falar com a API do Helper (pode ser a mesma da BASE)
-    HELPER_PUBLIC_URL: str = "http://localhost:8004"
+    HELPER_PUBLIC_URL: str = "http://localhost:8001"
 
     R2_ACCOUNT_ID: str = ""
     R2_ACCESS_KEY_ID: str = ""

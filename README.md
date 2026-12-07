@@ -22,7 +22,7 @@ alembic upgrade head
 uvicorn main:app --reload --port 8003
 ```
 
-O `.env` precisa de `AUTHENTICATOR_API_KEY` igual à do autenticador. O seed liga a primeira empresa à pessoa admin que já existe lá, sem copiar a senha. A URL deste site (`http://localhost:5175`) precisa estar na `REDIRECT_ALLOWLIST` do autenticador.
+O `.env` precisa de `AUTHENTICATOR_API_KEY` igual à do autenticador. O seed liga a primeira empresa à pessoa admin que já existe lá, sem copiar a senha. A URL deste site (`http://localhost:5176`) precisa estar na `REDIRECT_ALLOWLIST` do autenticador.
 
 ```bash
 cd frontend
@@ -30,7 +30,7 @@ npm install
 npm run dev
 ```
 
-O site fica em `http://localhost:5175` e fala com a API pelo proxy `/api`.
+O site fica em `http://localhost:5176` e fala com a API pelo proxy `/api`.
 
 ```bash
 cd mobile
