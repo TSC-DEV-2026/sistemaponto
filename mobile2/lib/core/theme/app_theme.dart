@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Tokens da identidade do sistemaponto, os mesmos do site.
+/// Tokens da identidade do SistemaPonto, os mesmos do site.
 class BrandColors {
   const BrandColors._();
 

@@ -12,7 +12,7 @@ class RelogioApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
-      title: 'sistemapontorep',
+      title: 'SistemaPontoRep',
       theme: appTheme(),
       routerConfig: router,
       builder: (context, child) => GlobalLoader(child: child ?? const SizedBox.shrink()),
