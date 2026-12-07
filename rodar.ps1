@@ -168,7 +168,7 @@ try {
         Write-Host "Seguindo com o código que já está aqui."
     }
     Install-Backend
-    $tunnel = Start-DatabaseTunnel 5434
+    $tunnel = Start-DatabaseTunnel 5435
     Update-Database
     Install-Frontend
 }
