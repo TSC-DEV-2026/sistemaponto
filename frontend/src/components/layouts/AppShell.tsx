@@ -135,7 +135,7 @@ export function AppShell() {
         <div className="app-sidebar-scroll">
           <div className="app-brand">
             <p className="app-brand-name">
-              sistema<span className="app-brand-point">ponto</span>
+              Sistema<span className="app-brand-point">Ponto</span>
             </p>
             <button
               type="button"

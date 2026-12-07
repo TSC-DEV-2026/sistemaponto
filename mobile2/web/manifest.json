@@ -1,6 +1,6 @@
 {
-    "name": "sistemaponto_relogio",
-    "short_name": "sistemaponto_relogio",
+    "name": "SistemaPontoRep",
+    "short_name": "SistemaPontoRep",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

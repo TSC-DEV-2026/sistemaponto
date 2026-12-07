@@ -19,7 +19,7 @@ class SistemapontoApp extends ConsumerWidget {
     });
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
-      title: 'sistemaponto',
+      title: 'SistemaPonto',
       theme: appTheme(),
       routerConfig: router,
       builder: (context, child) => GlobalLoader(child: child ?? const SizedBox.shrink()),

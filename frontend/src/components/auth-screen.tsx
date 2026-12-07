@@ -52,7 +52,7 @@ export function AuthScreen({ title, description, side = "right", children }: Aut
     <div className="flex min-h-dvh w-full min-w-0 items-center justify-center bg-brand-paper bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.72),rgba(244,244,245,0)_68%)] px-5 py-8 md:w-1/2 md:px-6 lg:px-10">
       <div className="w-full max-w-[480px] rounded-2xl border border-ui-line-hair bg-white px-6 py-8 shadow-[0_10px_30px_rgb(var(--ui-shadow)/0.055),0_24px_55px_rgb(var(--ui-shadow)/0.045)] sm:px-9 sm:py-10 lg:px-10">
         <p className="text-center text-base font-semibold tracking-tight text-ui-heading">
-          sistema<span className="text-brand-wordmark">ponto</span>
+          Sistema<span className="text-brand-wordmark">Ponto</span>
         </p>
         <h1 className="mt-4 text-center text-[32px] font-bold leading-none tracking-tight text-ui-heading">{title}</h1>
         <p className="mt-2.5 text-center text-[15px] leading-6 text-ui-body">{description}</p>
