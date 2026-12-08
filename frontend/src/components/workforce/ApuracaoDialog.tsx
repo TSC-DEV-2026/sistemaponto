@@ -139,8 +139,8 @@ function DayPunches({ employeeId, day, locked, onRestored }: { employeeId: numbe
           {item.qr_url || item.selfie_url || item.face_url ? (
             <span className="flex shrink-0 flex-wrap justify-end gap-3 text-xs">
               <DocumentLink href={item.qr_url} label="Ver QR" />
-              <DocumentLink href={item.selfie_url} label="Ver selfie" />
-              <DocumentLink href={item.face_url} label="Ver rosto" />
+              <DocumentLink href={item.selfie_url} label="Ver foto" />
+              <DocumentLink href={item.face_url} label="Ver foto" />
             </span>
           ) : null}
         </li>
