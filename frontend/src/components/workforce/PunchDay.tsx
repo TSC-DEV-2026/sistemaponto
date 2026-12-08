@@ -38,7 +38,7 @@ export async function punchesOnDay(employeeId: number, day: string) {
       ends_on: day,
       page,
       limit: 100,
-      fields: "id,employee_id,occurred_at,source,valid,reason_id,note,voided_at,channel,created_at",
+      fields: "id,employee_id,occurred_at,source,valid,reason_id,note,voided_at,channel,created_at,qr_url,selfie_url,face_url",
     })
     found.push(...result.items)
     if (result.items.length === 0 || page * 100 >= result.total || page >= 8) break
@@ -475,8 +475,8 @@ function PunchTable({
                   {item.qr_url || item.selfie_url || item.face_url ? (
                     <span className="mt-1 flex flex-wrap gap-3">
                       <DocumentLink href={item.qr_url} label="Ver QR" />
-                      <DocumentLink href={item.selfie_url} label="Ver selfie" />
-                      <DocumentLink href={item.face_url} label="Ver rosto" />
+                      <DocumentLink href={item.selfie_url} label="Ver foto" />
+                      <DocumentLink href={item.face_url} label="Ver foto" />
                     </span>
                   ) : null}
                 </td>
@@ -516,8 +516,8 @@ function PunchGroup({
             {item.qr_url || item.selfie_url || item.face_url ? (
               <span className="mt-1 flex flex-wrap gap-3">
                 <DocumentLink href={item.qr_url} label="Ver QR" />
-                <DocumentLink href={item.selfie_url} label="Ver selfie" />
-                <DocumentLink href={item.face_url} label="Ver rosto" />
+                <DocumentLink href={item.selfie_url} label="Ver foto" />
+                <DocumentLink href={item.face_url} label="Ver foto" />
               </span>
             ) : null}
           </li>
