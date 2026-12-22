@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     CORS_ORIGINS: str = "http://localhost:5176"
     PUBLIC_APP_URL: str = "http://localhost:5176"
+    # Origem HTTP do bridge no e-mail (Gmail não abre sistemaponto:// direto).
+    PUBLIC_MOBILE_APP_URL: str = "http://localhost:8003"
+    # Scheme do app; a página /reset-password redireciona para cá.
+    MOBILE_APP_DEEP_LINK: str = "sistemaponto://app"
     COOKIE_SECURE: bool = False
     COOKIE_SAMESITE: str = "lax"
     AUTHENTICATOR_BASE_URL: str = "http://localhost:8000"

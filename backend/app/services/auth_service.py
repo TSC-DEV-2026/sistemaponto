@@ -290,8 +290,9 @@ class AuthService:
         self.memberships.delete(row)
         logger.info("acesso removido person_id=%s tenant_id=%s", person_id, tenant_id)
 
-    def forgot(self, email: str) -> None:
-        self.authenticator.forgot_password(normalize_email(email), settings.PUBLIC_APP_URL)
+    def forgot(self, email: str, *, mobile: bool = False) -> None:
+        redirect = settings.PUBLIC_MOBILE_APP_URL if mobile else settings.PUBLIC_APP_URL
+        self.authenticator.forgot_password(normalize_email(email), redirect)
 
     def reset_password(self, token: str, new_password: str) -> None:
         validate_password(new_password)

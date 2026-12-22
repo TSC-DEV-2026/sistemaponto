@@ -7,6 +7,8 @@ import '../../../data/models/session_user.dart';
 import '../../../data/network/dio_client.dart';
 import '../../../data/network/token_store.dart';
 import '../../../data/network/stored_session.dart';
+import '../../../shared/providers/loader_provider.dart';
+import '../../../shared/widgets/app_toast.dart';
 import '../data/auth_service.dart';
 
 class AuthState {
@@ -90,8 +92,15 @@ class AuthNotifier extends Notifier<AuthState> {
       }
       await _store.clear();
       state = const AuthState(ready: true);
+      _warnExpired();
     }
   }
+
+  /// Espera a ação que falhou mostrar o erro dela, para este ficar por último.
+  void _warnExpired() => Timer(
+    const Duration(milliseconds: 300),
+    () => toastWarning('Sua sessão expirou. Entre novamente.'),
+  );
 
   Future<void> adopt(IssuedSession issued) async {
     final access = issued.accessToken;
@@ -106,28 +115,47 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   Future<void> logout() async {
-    try {
-      await _service.logout();
-    } catch (_) {
-      // A tela encerra a sessão mesmo se a API não responder.
-    }
+    // Sai do aparelho na hora. O servidor encerra a sessão por trás.
+    final access = _store.access;
     await _store.clear();
     state = const AuthState(ready: true);
+    toastSuccess('Sessão encerrada.');
+    if (access != null && access.isNotEmpty) {
+      unawaited(_service.logout(access));
+    }
   }
 
   Future<void> logoutAll() async {
+    // Aqui espera o servidor: é ele que encerra os outros aparelhos.
+    final loader = ref.read(loaderProvider.notifier);
+    loader.state = true;
+    var everywhere = true;
     try {
       await _service.logoutAll();
     } catch (_) {
       // A tela encerra a sessão mesmo se a API não responder.
+      everywhere = false;
+    } finally {
+      loader.state = false;
     }
     await ref.read(apiClientProvider).dpop.clear();
     await _store.clear();
     state = const AuthState(ready: true);
+    if (everywhere) {
+      toastSuccess('Sessões encerradas em todos os aparelhos.');
+    } else {
+      toastWarning(
+        'Você saiu deste aparelho. Não foi possível encerrar os outros.',
+      );
+    }
   }
 
   Future<void> sessionLost() async {
+    final wasInside = state.isAuthenticated;
     await _store.clear();
     state = const AuthState(ready: true);
+    if (wasInside) {
+      _warnExpired();
+    }
   }
 }

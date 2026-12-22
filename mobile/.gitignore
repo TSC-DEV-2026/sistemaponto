@@ -46,3 +46,9 @@ app.*.map.json
 
 # Modelo local do reconhecimento offline. Não versionar.
 /assets/models/*.onnx
+
+# Hot reload session helpers
+.hotcmd
+.hotstatus
+.hotlog
+

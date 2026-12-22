@@ -208,7 +208,8 @@ def switch_tenant(
 @limiter.limit("10/minute")
 def forgot_password(request: Request, body: ForgotIn, service: AuthService = Depends(get_auth_service)):
     check_account_limit("forgot", str(body.email))
-    service.forgot(str(body.email))
+    mobile = (request.headers.get("X-Client") or "").strip().lower() == "mobile"
+    service.forgot(str(body.email), mobile=mobile)
     return json_data(MessageOut(message=FORGOT_MESSAGE).model_dump(mode="json"))
 
 

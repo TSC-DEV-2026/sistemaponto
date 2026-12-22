@@ -30,12 +30,17 @@ class ApiClient {
           final status = error.response?.statusCode;
           final path = error.requestOptions.path;
           final skipped = path.contains('/auth/login') ||
-              path.contains('/auth/register') ||
               path.contains('/auth/refresh');
           if (status != 401 || skipped || error.requestOptions.extra['retried'] == true) {
             handler.next(error);
             return;
           }
+          if (store.access == null) {
+            // Já saiu: a resposta atrasada não encerra a próxima sessão.
+            handler.next(error);
+            return;
+          }
+          final epoch = store.epoch;
           if (store.refresh == null || store.refresh!.isEmpty) {
             onSessionLost?.call();
             handler.next(error);
@@ -53,8 +58,10 @@ class ApiClient {
             final clone = await dio.fetch<dynamic>(request);
             handler.resolve(clone);
           } catch (_) {
-            await store.clear();
-            onSessionLost?.call();
+            if (store.epoch == epoch) {
+              await store.clear();
+              onSessionLost?.call();
+            }
             handler.next(error);
           }
         },
@@ -94,14 +101,8 @@ class ApiClient {
     if (refresh == null || refresh.isEmpty) {
       throw const ApiException('Sessão encerrada');
     }
-    final fresh = Dio(
-      BaseOptions(
-        baseUrl: dio.options.baseUrl,
-        connectTimeout: dio.options.connectTimeout,
-        sendTimeout: dio.options.sendTimeout,
-        receiveTimeout: dio.options.receiveTimeout,
-      ),
-    );
+    final epoch = store.epoch;
+    final fresh = _bareDio();
     final headers = await _dpopHeaders('POST', '/api/v1/auth/refresh');
     final response = await fresh.post<Map<String, dynamic>>(
       '/api/v1/auth/refresh',
@@ -117,7 +118,42 @@ class ApiClient {
     if (access is! String || access.isEmpty || nextRefresh is! String || nextRefresh.isEmpty) {
       throw const ApiException('Resposta inválida');
     }
+    if (store.epoch != epoch) {
+      throw const ApiException('Sessão encerrada');
+    }
     await store.save(access, nextRefresh);
+  }
+
+  /// Sem interceptors: não usa nem altera a sessão guardada.
+  Dio _bareDio() => Dio(
+    BaseOptions(
+      baseUrl: dio.options.baseUrl,
+      connectTimeout: dio.options.connectTimeout,
+      sendTimeout: dio.options.sendTimeout,
+      receiveTimeout: dio.options.receiveTimeout,
+    ),
+  );
+
+  /// Encerra no servidor uma sessão que já saiu do aparelho.
+  Future<void> revokeSession(String access) async {
+    const waits = [Duration.zero, Duration(seconds: 2), Duration(seconds: 6)];
+    for (final wait in waits) {
+      await Future<void>.delayed(wait);
+      try {
+        await _bareDio().post<dynamic>(
+          '/api/v1/auth/logout',
+          data: const <String, dynamic>{},
+          options: Options(
+            headers: {'X-Client': 'mobile', 'Authorization': 'Bearer $access'},
+          ),
+        );
+        return;
+      } on DioException catch (error) {
+        if (error.response != null) {
+          return;
+        }
+      }
+    }
   }
 
   Future<Map<String, dynamic>> get(String path, {Map<String, dynamic>? query}) {

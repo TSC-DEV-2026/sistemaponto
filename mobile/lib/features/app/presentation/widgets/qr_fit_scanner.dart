@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import 'switch_camera_button.dart';
 
 class QrFitScanner extends StatefulWidget {
   const QrFitScanner({
@@ -82,23 +82,7 @@ class _QrFitScannerState extends State<QrFitScanner> {
                         overlayConstraints.maxWidth,
                         overlayConstraints.maxHeight,
                       ),
-                      painter: _QrFitPainter(window: window),
-                    ),
-                    Positioned(
-                      left: 12,
-                      right: 12,
-                      top: math.min(
-                        window.bottom + 10,
-                        overlayConstraints.maxHeight - 120,
-                      ),
-                      child: const Text(
-                        'Encaixe o QR Code',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: BrandColors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      painter: QrFitPainter(window: window),
                     ),
                     Positioned(
                       left: 0,
@@ -113,19 +97,12 @@ class _QrFitScannerState extends State<QrFitScanner> {
                           }
                           return SafeArea(
                             child: Center(
-                              child: IconButton(
+                              child: SwitchCameraButton(
                                 onPressed: () async {
                                   try {
                                     await widget.controller.switchCamera();
                                   } catch (_) {}
                                 },
-                                iconSize: 64,
-                                tooltip: 'Trocar câmera',
-                                icon: const Icon(
-                                  LucideIcons.arrowDownUp,
-                                  color: BrandColors.white,
-                                  size: 64,
-                                ),
                               ),
                             ),
                           );
@@ -143,8 +120,9 @@ class _QrFitScannerState extends State<QrFitScanner> {
   }
 }
 
-class _QrFitPainter extends CustomPainter {
-  const _QrFitPainter({required this.window});
+/// Quadrado de leitura, com o resto da imagem escurecido.
+class QrFitPainter extends CustomPainter {
+  const QrFitPainter({required this.window});
 
   final Rect window;
 
@@ -208,6 +186,6 @@ class _QrFitPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _QrFitPainter oldDelegate) =>
+  bool shouldRepaint(covariant QrFitPainter oldDelegate) =>
       oldDelegate.window != window;
 }

@@ -59,6 +59,92 @@ String showClock(String? iso) {
   return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
 }
 
+String showRelativeDay(String? iso) {
+  final parsed = DateTime.tryParse(iso ?? '');
+  if (parsed == null) {
+    return '';
+  }
+  final local = parsed.toLocal();
+  final day = DateTime(local.year, local.month, local.day);
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  if (day == today) {
+    return 'Hoje';
+  }
+  if (day == today.subtract(const Duration(days: 1))) {
+    return 'Ontem';
+  }
+  return showDay(iso);
+}
+
+String punchDetailLabel(Object? source) {
+  switch ('$source') {
+    case 'face':
+      return 'Reconhecimento facial';
+    case 'qr':
+      return 'QR Code';
+    case 'employee':
+      return 'Marcação pelo app';
+    case 'admin':
+    case 'manual':
+      return 'Marcação manual';
+    case 'approved_request':
+      return 'Solicitação aprovada';
+    case 'afd':
+      return 'Arquivo AFD';
+    default:
+      return punchSourceLabel['$source'] ?? 'Marcação';
+  }
+}
+
+const _weekdays = [
+  'Segunda-feira',
+  'Terça-feira',
+  'Quarta-feira',
+  'Quinta-feira',
+  'Sexta-feira',
+  'Sábado',
+  'Domingo',
+];
+
+const _months = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
+
+/// "Seg", "Ter", "Sáb"…
+String shortWeekday(DateTime day) => _weekdays[day.weekday - 1].substring(0, 3);
+
+/// "Dezembro de 2026".
+String monthTitle(DateTime day) {
+  final name = _months[day.month - 1];
+  return '${name[0].toUpperCase()}${name.substring(1)} de ${day.year}';
+}
+
+/// "Terça-feira, 8 de dezembro". O ano só aparece quando não é o atual.
+String dayTitle(DateTime day) {
+  final year = day.year == DateTime.now().year ? '' : ' de ${day.year}';
+  return '${_weekdays[day.weekday - 1]}, ${day.day} de ${_months[day.month - 1]}$year';
+}
+
+/// "7 a 13 de dezembro", para dias do mesmo mês.
+String spanTitle(DateTime first, DateTime last) {
+  final month = _months[last.month - 1];
+  return first.day == last.day
+      ? '${last.day} de $month'
+      : '${first.day} a ${last.day} de $month';
+}
+
 String showMinutes(Object? value) {
   final minutes = value is int ? value : int.tryParse('$value') ?? 0;
   final sign = minutes < 0 ? '-' : '';
@@ -91,6 +177,13 @@ const punchSourceLabel = {
   'afd': 'Arquivo',
   'qr': 'QR Code',
   'face': 'Rosto',
+};
+
+const employeeNoticeTitle = {
+  'request_approved': 'Solicitação aprovada',
+  'request_rejected': 'Solicitação recusada',
+  'request_cancelled': 'Solicitação cancelada',
+  'incomplete_punch': 'Marcações incompletas',
 };
 
 const employeeNoticeLabel = {
