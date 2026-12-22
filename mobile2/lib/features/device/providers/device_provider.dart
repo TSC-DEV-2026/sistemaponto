@@ -60,8 +60,12 @@ class DeviceController extends Notifier<DeviceState> {
   }
 
   Future<void> enroll(String code) async {
-    await _flow.enroll(code);
-    await load();
+    try {
+      await _flow.enroll(code);
+    } finally {
+      // O código vale uma vez: se a chave já foi guardada, o aparelho segue liberado mesmo que a carga seguinte falhe.
+      await load();
+    }
   }
 
   Future<void> sync() async {

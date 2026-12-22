@@ -24,6 +24,16 @@ class BrandColors {
   static const warn = Color(0xFFE6B325);
   static const onWarn = Color(0xFF1B2534);
   static const success = Color(0xFF1E8A3A);
+  static const successText = Color(0xFF166B2D);
+  static const toastSuccess = Color(0xFF16A34A);
+  static const toastSuccessText = Color(0xFF15803D);
+  static const toastSuccessSoft = Color(0xFFF0FDF4);
+  static const toastWarning = Color(0xFFF59E0B);
+  static const toastWarningText = Color(0xFF92400E);
+  static const toastWarningSoft = Color(0xFFFFFBEB);
+  static const toastError = Color(0xFFDC2626);
+  static const toastErrorText = Color(0xFFB91C1C);
+  static const toastErrorSoft = Color(0xFFFEF2F2);
   static const field = Color(0xFFE4E8ED);
   static const line = Color(0xFF222222);
   static const stroke = Color(0xFFD9DEE5);
@@ -106,8 +116,8 @@ ThemeData appTheme() {
       style: FilledButton.styleFrom(
         backgroundColor: BrandColors.cta,
         foregroundColor: BrandColors.white,
-        disabledBackgroundColor: BrandColors.line,
-        disabledForegroundColor: BrandColors.placeholder,
+        disabledBackgroundColor: BrandColors.stroke,
+        disabledForegroundColor: BrandColors.quiet,
         minimumSize: const Size(64, 48),
         shape: const RoundedRectangleBorder(borderRadius: radius),
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
