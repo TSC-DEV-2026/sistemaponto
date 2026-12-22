@@ -10,10 +10,25 @@ from app.core.config import settings
 from app.core.security import csrf_cookie
 
 
+# Chamadas do aparelho compartilhado. Elas não leem cookie: valem o código de uso único ou as chaves do aparelho.
+_DEVICE_WRITES = frozenset(
+    {
+        "/api/v1/clock-devices",
+        "/api/v1/clock-devices/face-punches",
+        "/api/v1/clock-devices/qr-punches",
+    }
+)
+
+
 def _same(left: str, right: str) -> bool:
     if len(left) != len(right):
         return False
     return secrets.compare_digest(left, right)
+
+
+def _is_device_write(request: Request) -> bool:
+    client = request.headers.get("x-client", "").strip().lower()
+    return client == "device" and request.method == "POST" and request.url.path in _DEVICE_WRITES
 
 
 def _needs_csrf(request: Request) -> bool:
@@ -23,6 +38,8 @@ def _needs_csrf(request: Request) -> bool:
         return False
     authorization = request.headers.get("authorization", "")
     if authorization.lower().startswith("bearer "):
+        return False
+    if _is_device_write(request):
         return False
     return use_cookie_transport(request)
 

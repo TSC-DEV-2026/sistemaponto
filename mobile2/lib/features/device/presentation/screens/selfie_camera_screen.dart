@@ -1,12 +1,14 @@
 import 'dart:io';
 
 import 'package:camera/camera.dart';
-import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/screen_back_button.dart';
+import '../../../../shared/widgets/punch_toast.dart';
+import '../widgets/camera_overlay.dart';
+import '../widgets/switch_camera_button.dart';
 
 class SelfieCameraScreen extends StatefulWidget {
   const SelfieCameraScreen({super.key});
@@ -140,9 +142,7 @@ class _SelfieCameraScreenState extends State<SelfieCameraScreen> {
   }
 
   void _leave(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    showPunchToast(context, message: message, ok: false);
     Navigator.of(context).pop();
   }
 
@@ -157,57 +157,43 @@ class _SelfieCameraScreenState extends State<SelfieCameraScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
-    final ready =
-        controller != null && controller.value.isInitialized && !_busy;
+    final open = controller != null && controller.value.isInitialized;
+    final ready = open && !_busy;
     return Scaffold(
       backgroundColor: BrandColors.ink,
-      body: controller == null || !controller.value.isInitialized
-          ? const Center(child: CircularProgressIndicator())
-          : Stack(
-              fit: StackFit.expand,
-              children: [
-                _fullCamera(controller),
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ScreenBackButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                        const Spacer(),
-                        FilledButton(
-                          onPressed: ready ? _take : null,
-                          child: const Text('Tirar selfie'),
-                        ),
-                        if (_canSwitch) const SizedBox(height: 80),
-                      ],
-                    ),
-                  ),
-                ),
-                if (_canSwitch)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: SafeArea(
-                      child: Center(
-                        child: IconButton(
-                          onPressed: ready ? _switchCamera : null,
-                          iconSize: 64,
-                          tooltip: 'Trocar câmera',
-                          icon: const Icon(
-                            LucideIcons.arrowDownUp,
-                            color: BrandColors.white,
-                            size: 64,
-                          ),
-                        ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (open) ...[
+            _fullCamera(controller),
+            const FaceGuide(),
+          ] else
+            const CameraWait('Abrindo a câmera'),
+          CameraOverlay(
+            onBack: () => Navigator.of(context).pop(),
+            hint: open ? 'Encaixe o rosto no contorno' : null,
+            hintIcon: LucideIcons.scanFace,
+            bottom: open
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const SizedBox(width: 80),
+                      ShutterButton(
+                        label: 'Tirar selfie',
+                        onPressed: ready ? _take : null,
                       ),
-                    ),
-                  ),
-              ],
-            ),
+                      if (_canSwitch)
+                        SwitchCameraButton(
+                          onPressed: ready ? _switchCamera : null,
+                        )
+                      else
+                        const SizedBox(width: 80),
+                    ],
+                  )
+                : null,
+          ),
+        ],
+      ),
     );
   }
 }

@@ -3,12 +3,16 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../../core/errors/api_exception.dart';
-import '../../../../shared/widgets/screen_back_button.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/punch_toast.dart';
 import '../../providers/device_provider.dart';
+import '../widgets/camera_overlay.dart';
 import '../widgets/qr_fit_scanner.dart';
+import '../widgets/qr_punch_review.dart';
 import 'selfie_camera_screen.dart';
 
 class QrPunchResult {
@@ -35,7 +39,6 @@ class _QrPunchScreenState extends ConsumerState<QrPunchScreen> {
   String? _content;
   Uint8List? _qrImage;
   String? _selfiePath;
-  String? _error;
   bool _locked = false;
 
   @override
@@ -69,12 +72,10 @@ class _QrPunchScreenState extends ConsumerState<QrPunchScreen> {
     setState(() {
       _content = code.trim();
       _qrImage = image;
-      _error = null;
     });
   }
 
   Future<void> _takeSelfie() async {
-    setState(() => _error = null);
     try {
       await _freeCamera();
       await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -89,7 +90,7 @@ class _QrPunchScreenState extends ConsumerState<QrPunchScreen> {
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'A selfie não foi aceita.');
+        showPunchToast(context, message: 'A selfie não foi aceita.', ok: false);
       }
     }
   }
@@ -99,13 +100,10 @@ class _QrPunchScreenState extends ConsumerState<QrPunchScreen> {
     final qrImage = _qrImage;
     final selfie = _selfiePath;
     if (content == null || qrImage == null || selfie == null) {
-      setState(() => _error = 'Fotografe o QR Code e a selfie.');
+      showPunchToast(context, message: 'Fotografe o QR Code e a selfie.', ok: false);
       return;
     }
-    setState(() {
-      _error = null;
-      _locked = true;
-    });
+    setState(() => _locked = true);
     try {
       await ref
           .read(deviceFlowProvider)
@@ -129,72 +127,43 @@ class _QrPunchScreenState extends ConsumerState<QrPunchScreen> {
           ),
         );
       }
+    } catch (_) {
+      if (mounted) {
+        Navigator.of(context).pop(
+          const QrPunchResult(
+            message: 'Não foi possível registrar o ponto. Tente de novo.',
+            ok: false,
+          ),
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final scanned = _content != null;
-    if (!scanned) {
+    if (_content == null) {
       return Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: BrandColors.ink,
         body: Stack(
           fit: StackFit.expand,
           children: [
             QrFitScanner(controller: _scanner, onDetect: _onDetect),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: SafeArea(
-                bottom: false,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  heightFactor: 1,
-                  child: ScreenBackButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-              ),
+            CameraOverlay(
+              onBack: () => Navigator.of(context).pop(),
+              hint: 'Encaixe o QR Code no quadrado',
+              hintIcon: LucideIcons.qrCode,
             ),
           ],
         ),
       );
     }
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            ScreenBackButton(onPressed: () => Navigator.of(context).pop()),
-            const SizedBox(height: 12),
-            Text('QR Code', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            const Text(
-              'QR lido. Agora tire a selfie. Sem internet a marcação não fica no aparelho.',
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: _locked ? null : _takeSelfie,
-              child: Text(
-                _selfiePath == null ? 'Tirar selfie' : 'Selfie pronta',
-              ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _locked ? null : _send,
-              child: const Text('Registrar'),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ],
-          ],
-        ),
-      ),
+    final selfie = _selfiePath;
+    return QrPunchReview(
+      onBack: () => Navigator.of(context).pop(),
+      onSelfie: _takeSelfie,
+      onSend: _send,
+      selfie: selfie == null ? null : FileImage(File(selfie)),
+      sending: _locked,
     );
   }
 }
