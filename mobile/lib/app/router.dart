@@ -6,13 +6,13 @@ import '../features/app/presentation/screens/account_screen.dart';
 import '../features/app/presentation/screens/change_password_screen.dart';
 import '../features/app/presentation/screens/home_screen.dart';
 import '../features/app/presentation/screens/new_request_screen.dart';
+import '../features/app/presentation/screens/notice_preferences_screen.dart';
 import '../features/app/presentation/screens/notices_screen.dart';
 import '../features/app/presentation/screens/requests_screen.dart';
 import '../features/app/presentation/screens/select_tenant_screen.dart';
 import '../features/auth/presentation/screens/boot_screen.dart';
 import '../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
-import '../features/auth/presentation/screens/register_screen.dart';
 import '../features/auth/presentation/screens/reset_password_screen.dart';
 import '../features/auth/providers/auth_provider.dart';
 import '../shared/widgets/employee_shell.dart';
@@ -40,21 +40,28 @@ final routerProvider = Provider<GoRouter>((ref) {
       const publicRoutes = {
         '/boot',
         '/login',
-        '/register',
         '/forgot-password',
         '/reset-password',
       };
+      final isPublic = publicRoutes.contains(location);
+      // Mantém deep links públicos (ex.: reset-password?token=) enquanto hidrata.
       if (!auth.ready) {
-        return location == '/boot' ? null : '/boot';
+        if (location == '/boot' || isPublic) {
+          return null;
+        }
+        return '/boot';
       }
       if (location == '/boot') {
         return auth.isAuthenticated ? '/' : '/login';
       }
-      final isPublic = publicRoutes.contains(location);
       if (!auth.isAuthenticated && !isPublic) {
         return '/login';
       }
+      // Reset/forgot/login podem abrir mesmo com sessão antiga; reset precisa do token.
       if (auth.isAuthenticated && isPublic) {
+        if (location == '/reset-password' || location == '/forgot-password') {
+          return null;
+        }
         if (auth.user == null) {
           return '/';
         }
@@ -79,16 +86,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/boot', builder: (context, state) => const BootScreen()),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
-        path: '/register',
-        builder: (context, state) => const RegisterScreen(),
-      ),
-      GoRoute(
         path: '/forgot-password',
-        builder: (context, state) => const ForgotPasswordScreen(),
+        builder: (context, state) => const _BackToLogin(child: ForgotPasswordScreen()),
       ),
       GoRoute(
         path: '/reset-password',
-        builder: (context, state) => const ResetPasswordScreen(),
+        builder: (context, state) => const _BackToLogin(child: ResetPasswordScreen()),
       ),
       GoRoute(
         path: '/select-tenant',
@@ -115,6 +118,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const AccountScreen(),
           ),
           GoRoute(
+            path: '/account/notices',
+            builder: (context, state) => const NoticePreferencesScreen(),
+          ),
+          GoRoute(
             path: '/change-password',
             builder: (context, state) => const ChangePasswordScreen(),
           ),
@@ -123,3 +130,21 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// O voltar do celular leva ao login em vez de fechar o app.
+class _BackToLogin extends StatelessWidget {
+  const _BackToLogin({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) {
+        context.go('/login');
+      }
+    },
+    child: child,
+  );
+}

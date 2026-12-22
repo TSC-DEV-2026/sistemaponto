@@ -80,7 +80,11 @@ class TokenStore {
     return _storage.delete(key: _employeeKey);
   }
 
+  /// Muda a cada saída. Resposta de uma sessão antiga não mexe na nova.
+  int epoch = 0;
+
   Future<void> clear() async {
+    epoch++;
     access = null;
     refresh = null;
     await _storage.delete(key: _accessKey);

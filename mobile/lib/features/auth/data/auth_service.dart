@@ -6,27 +6,6 @@ class AuthService {
 
   final ApiClient _client;
 
-  Future<IssuedSession> register({
-    required String fullName,
-    required String cpf,
-    required String email,
-    required String companyName,
-    required String password,
-  }) async {
-    final data = await _client.post(
-      '/api/v1/auth/register',
-      {
-        'full_name': fullName,
-        'cpf': cpf,
-        'email': email,
-        'company_name': companyName,
-        'password': password,
-      },
-      withDpop: true,
-    );
-    return IssuedSession.fromJson(data);
-  }
-
   Future<IssuedSession> login(String cpf, String password) async {
     final data = await _client.post(
       '/api/v1/auth/login',
@@ -49,7 +28,7 @@ class AuthService {
     return IssuedSession.fromJson(data);
   }
 
-  Future<void> logout() => _client.post('/api/v1/auth/logout', {});
+  Future<void> logout(String access) => _client.revokeSession(access);
 
   Future<void> logoutAll() => _client.post('/api/v1/auth/logout-all', {});
 

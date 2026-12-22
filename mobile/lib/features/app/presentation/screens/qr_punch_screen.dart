@@ -1,16 +1,19 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../../core/errors/api_exception.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../auth/providers/auth_provider.dart';
-import '../../../../shared/widgets/busy_button.dart';
-import '../../../../shared/widgets/screen_back_button.dart';
+import '../../../../shared/widgets/app_toast.dart';
 import '../../data/clock_flow.dart';
+import '../widgets/camera_overlay.dart';
 import '../widgets/qr_fit_scanner.dart';
+import '../widgets/qr_punch_review.dart';
 import 'selfie_camera_screen.dart';
 
 class QrPunchScreen extends ConsumerStatefulWidget {
@@ -27,7 +30,6 @@ class _QrPunchScreenState extends ConsumerState<QrPunchScreen> {
   String? _content;
   Uint8List? _qrImage;
   String? _selfiePath;
-  String? _error;
   bool _locked = false;
 
   @override
@@ -61,12 +63,10 @@ class _QrPunchScreenState extends ConsumerState<QrPunchScreen> {
     setState(() {
       _content = code.trim();
       _qrImage = image;
-      _error = null;
     });
   }
 
   Future<void> _takeSelfie() async {
-    setState(() => _error = null);
     try {
       await _freeCamera();
       await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -81,7 +81,7 @@ class _QrPunchScreenState extends ConsumerState<QrPunchScreen> {
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'A selfie não foi aceita.');
+        toastError('A selfie não foi aceita.');
       }
     }
   }
@@ -91,13 +91,10 @@ class _QrPunchScreenState extends ConsumerState<QrPunchScreen> {
     final qrImage = _qrImage;
     final selfie = _selfiePath;
     if (content == null || qrImage == null || selfie == null) {
-      setState(() => _error = 'Fotografe o QR Code e a selfie.');
+      toastError('Fotografe o QR Code e a selfie.');
       return;
     }
-    setState(() {
-      _error = null;
-      _locked = true;
-    });
+    setState(() => _locked = true);
     try {
       await ClockFlow(ref.read(apiClientProvider)).punchQr(
         employeeId: widget.employeeId,
@@ -116,95 +113,43 @@ class _QrPunchScreenState extends ConsumerState<QrPunchScreen> {
           context,
         ).pop(PunchResult(message: error.message, ok: false));
       }
+    } catch (_) {
+      if (mounted) {
+        Navigator.of(context).pop(
+          const PunchResult(
+            message: 'Não foi possível registrar o ponto. Tente de novo.',
+            ok: false,
+          ),
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final scanned = _content != null;
-    if (!scanned) {
+    if (_content == null) {
       return Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: BrandColors.ink,
         body: Stack(
           fit: StackFit.expand,
           children: [
             QrFitScanner(controller: _scanner, onDetect: _onDetect),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        heightFactor: 1,
-                        child: ScreenBackButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Material(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(12),
-                        child: const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Text(
-                            'Encaixe o QR Code no quadrado. Fora dele a leitura não entra. Em seguida a câmera pede a selfie.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            CameraOverlay(
+              onBack: () => Navigator.of(context).pop(),
+              hint: 'Encaixe o QR Code no quadrado',
+              hintIcon: LucideIcons.qrCode,
             ),
           ],
         ),
       );
     }
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            ScreenBackButton(onPressed: () => Navigator.of(context).pop()),
-            const SizedBox(height: 12),
-            Text('QR Code', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            const Text('QR lido. Agora tire a selfie.'),
-            const SizedBox(height: 12),
-            BusyButton(
-              kind: BusyButtonKind.outlined,
-              onPressed: _takeSelfie,
-              label: _selfiePath == null ? 'Tirar selfie' : 'Selfie pronta',
-            ),
-            const SizedBox(height: 12),
-            BusyButton(
-              onPressed: _selfiePath == null ? null : _send,
-              label: 'Registrar',
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 16),
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ],
-          ],
-        ),
-      ),
+    final selfie = _selfiePath;
+    return QrPunchReview(
+      onBack: () => Navigator.of(context).pop(),
+      onSelfie: _takeSelfie,
+      onSend: _send,
+      selfie: selfie == null ? null : FileImage(File(selfie)),
+      sending: _locked,
     );
   }
 }

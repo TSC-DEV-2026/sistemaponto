@@ -2,14 +2,17 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../face/blink_challenge.dart';
 import '../../../../face/camera_input_image.dart';
-import '../../../../shared/widgets/screen_back_button.dart';
+import '../../../../shared/widgets/app_toast.dart';
+import '../widgets/camera_overlay.dart';
+import '../widgets/switch_camera_button.dart';
 
 class FaceCameraScreen extends StatefulWidget {
   const FaceCameraScreen({super.key});
@@ -205,9 +208,7 @@ class _FaceCameraScreenState extends State<FaceCameraScreen> {
   }
 
   void _leave(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    toastError(message);
     Navigator.of(context).pop();
   }
 
@@ -228,12 +229,12 @@ class _FaceCameraScreenState extends State<FaceCameraScreen> {
   Widget _fullCamera(CameraController controller) {
     final ratio = controller.value.aspectRatio;
     if (ratio <= 0 || !ratio.isFinite) {
-      return ColoredBox(color: Colors.black, child: CameraPreview(controller));
+      return ColoredBox(color: BrandColors.ink, child: CameraPreview(controller));
     }
     final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
     final displayed = portrait ? 1 / ratio : ratio;
     return ColoredBox(
-      color: Colors.black,
+      color: BrandColors.ink,
       child: ClipRect(
         child: FittedBox(
           fit: BoxFit.cover,
@@ -261,69 +262,32 @@ class _FaceCameraScreenState extends State<FaceCameraScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
+    final open = controller != null && controller.value.isInitialized;
     return Scaffold(
-      body: controller == null || !controller.value.isInitialized
-          ? const Center(child: CircularProgressIndicator())
-          : Stack(
-              fit: StackFit.expand,
-              children: [
-                _fullCamera(controller),
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        ScreenBackButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                        const SizedBox(height: 12),
-                        Material(
-                          color: Colors.black54,
-                          borderRadius: BorderRadius.circular(12),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Text(
-                              _instruction,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (_canSwitch)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: SafeArea(
-                      child: Center(
-                        child: IconButton(
-                          onPressed: _capturing ? null : _switchCamera,
-                          iconSize: 64,
-                          tooltip: 'Trocar câmera',
-                          icon: const Icon(
-                            LucideIcons.arrowDownUp,
-                            color: Colors.white,
-                            size: 64,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (_capturing)
-                  const ColoredBox(
-                    color: Color(0x66000000),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-              ],
-            ),
+      backgroundColor: BrandColors.ink,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (open) ...[
+            _fullCamera(controller),
+            const FaceGuide(),
+          ],
+          if (!open)
+            const CameraWait('Abrindo a câmera')
+          else if (_capturing)
+            const CameraWait('Tirando a foto'),
+          CameraOverlay(
+            onBack: () => Navigator.of(context).pop(),
+            hint: open && !_capturing ? _instruction : null,
+            hintIcon: LucideIcons.scanFace,
+            bottom: open && _canSwitch
+                ? SwitchCameraButton(
+                    onPressed: _capturing ? null : _switchCamera,
+                  )
+                : null,
+          ),
+        ],
+      ),
     );
   }
 }

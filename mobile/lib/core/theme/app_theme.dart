@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Tokens da identidade do SistemaPonto, os mesmos do site.
 class BrandColors {
@@ -23,6 +24,21 @@ class BrandColors {
   static const warn = Color(0xFFE6B325);
   static const onWarn = Color(0xFF1B2534);
   static const success = Color(0xFF1E8A3A);
+  /// Texto pequeno de erro e de sucesso sobre fundo claro.
+  static const dangerText = Color(0xFFB3261E);
+  static const successText = Color(0xFF166B2D);
+  /// Avisos do app, nas mesmas cores do site: cor forte, texto e fundo.
+  static const toastSuccess = Color(0xFF16A34A);
+  static const toastSuccessText = Color(0xFF15803D);
+  static const toastSuccessSoft = Color(0xFFF0FDF4);
+  static const toastWarning = Color(0xFFF59E0B);
+  static const toastWarningText = Color(0xFF92400E);
+  static const toastWarningSoft = Color(0xFFFFFBEB);
+  static const toastError = Color(0xFFDC2626);
+  static const toastErrorText = Color(0xFFB91C1C);
+  static const toastErrorSoft = Color(0xFFFEF2F2);
+  /// Contorno de campo tocável, visível sobre branco.
+  static const control = Color(0xFF7A8594);
   static const field = Color(0xFFE4E8ED);
   static const line = Color(0xFF222222);
   static const stroke = Color(0xFFD9DEE5);
@@ -144,6 +160,16 @@ ThemeData appTheme() {
         side: BorderSide(color: BrandColors.card),
       ),
     ),
+    switchTheme: _switchTheme(),
+    datePickerTheme: const DatePickerThemeData(
+      backgroundColor: BrandColors.white,
+      surfaceTintColor: Colors.transparent,
+      headerBackgroundColor: BrandColors.cta,
+      headerForegroundColor: BrandColors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(24)),
+      ),
+    ),
     extensions: const [
       FeedbackColors(
         success: BrandColors.success,
@@ -158,6 +184,42 @@ ThemeData appTheme() {
     snackBarTheme: const SnackBarThemeData(
       backgroundColor: BrandColors.heading,
       contentTextStyle: TextStyle(color: BrandColors.white),
+    ),
+  );
+}
+
+/// Desligado tem contorno e bolinha visíveis, para não parecer bloqueado.
+/// Só o botão que não aceita toque fica apagado.
+SwitchThemeData _switchTheme() {
+  WidgetStateProperty<Color?> pick({
+    required Color on,
+    required Color off,
+    required Color blocked,
+  }) => WidgetStateProperty.resolveWith((states) {
+    if (states.contains(WidgetState.disabled)) {
+      return blocked;
+    }
+    return states.contains(WidgetState.selected) ? on : off;
+  });
+  return SwitchThemeData(
+    // O ícone invisível mantém a bolinha do mesmo tamanho nos dois estados.
+    thumbIcon: const WidgetStatePropertyAll(
+      Icon(LucideIcons.circle, color: Colors.transparent),
+    ),
+    thumbColor: pick(
+      on: BrandColors.white,
+      off: BrandColors.control,
+      blocked: BrandColors.white,
+    ),
+    trackColor: pick(
+      on: BrandColors.cta,
+      off: BrandColors.white,
+      blocked: BrandColors.field,
+    ),
+    trackOutlineColor: pick(
+      on: BrandColors.cta,
+      off: BrandColors.control,
+      blocked: BrandColors.field,
     ),
   );
 }
